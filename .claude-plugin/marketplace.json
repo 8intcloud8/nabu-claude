@@ -1,0 +1,11 @@
+{
+  "name": "nabu",
+  "owner": { "name": "Nabu contributors" },
+  "plugins": [
+    {
+      "name": "nabu",
+      "source": "./",
+      "description": "Bookkeeping, BAS and tax return preparation for Australian small businesses and sole traders."
+    }
+  ]
+}

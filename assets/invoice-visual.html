@@ -1,0 +1,81 @@
+<section id="invoice-review-__RUN__" aria-label="Invoices">
+  <style>
+    #invoice-review-__RUN__ .invoice-head { margin-block-end: calc(var(--font-size-base) * 0.5); }
+    #invoice-review-__RUN__ .invoice-group { margin-block-start: calc(var(--font-size-base) * 0.75); }
+    #invoice-review-__RUN__ .invoice-row { margin-inline-start: calc(var(--font-size-base) * 1.5); }
+    #invoice-review-__RUN__ .invoice-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 calc(var(--font-size-base) * 0.75); width: 100%; }
+    #invoice-review-__RUN__ .invoice-date { min-width: 8.5em; font-variant-numeric: tabular-nums; }
+    #invoice-review-__RUN__ .invoice-subject { flex: 1 1 12em; overflow-wrap: anywhere; }
+    #invoice-review-__RUN__ .invoice-actions { margin-block-start: var(--font-size-base); }
+    #invoice-review-__RUN__ [hidden] { display: none !important; }
+    #invoice-review-__RUN__ .invoice-sender { color: var(--blue); }
+  </style>
+  <div class="invoice-head">
+    <h2>Invoices</h2>
+    <p class="text-muted">__SUMMARY__</p>
+  </div>
+  <label class="form-check">
+    <input type="checkbox" class="form-check-input" data-all checked>
+    <span class="form-check-label">Select all</span>
+  </label>
+  __ROWS__
+  <div class="viz-row invoice-actions">
+    <button type="button" class="btn btn-primary" data-save>Save selected</button>
+    <span class="text-muted" data-count aria-live="polite"></span>
+  </div>
+  <label class="form-label" data-fallback hidden>
+    Copy this request into the chat
+    <textarea class="form-control" readonly rows="2"></textarea>
+  </label>
+  <script>
+    (() => {
+      const root = document.getElementById("invoice-review-__RUN__");
+      const rows = [...root.querySelectorAll("[data-row]")];
+      const groups = [...root.querySelectorAll("[data-group]")].map(body => ({
+        toggle: body.querySelector("[data-group-all]"),
+        rows: [...body.querySelectorAll("[data-row]")],
+      }));
+      const all = root.querySelector("[data-all]");
+      const save = root.querySelector("[data-save]");
+      const count = root.querySelector("[data-count]");
+      const fallback = root.querySelector("[data-fallback]");
+      const selected = () => rows.filter(row => row.checked);
+      function mark(box, items) {
+        const size = items.filter(row => row.checked).length;
+        box.checked = size === items.length;
+        box.indeterminate = size > 0 && size < items.length;
+      }
+      function update() {
+        const size = selected().length;
+        mark(all, rows);
+        groups.forEach(group => mark(group.toggle, group.rows));
+        save.disabled = size === 0;
+        count.textContent = size + " of " + rows.length + " selected";
+        fallback.hidden = true;
+      }
+      all.addEventListener("change", () => {
+        rows.forEach(row => { row.checked = all.checked; });
+        update();
+      });
+      groups.forEach(group => group.toggle.addEventListener("change", () => {
+        group.rows.forEach(row => { row.checked = group.toggle.checked; });
+        update();
+      }));
+      rows.forEach(row => row.addEventListener("change", update));
+      save.addEventListener("click", async () => {
+        const numbers = selected().map(row => row.value);
+        if (numbers.length === 0) return;
+        const prompt = "Save invoice review __RUN__, rows " + numbers.join(", ") + ".";
+        save.disabled = true;
+        try {
+          await window.openai.sendFollowUpMessage({ prompt, title: "Save selected invoices" });
+        } catch {
+          fallback.querySelector("textarea").value = prompt;
+          fallback.hidden = false;
+          save.disabled = false;
+        }
+      });
+      update();
+    })();
+  </script>
+</section>

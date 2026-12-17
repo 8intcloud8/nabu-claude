@@ -1,0 +1,93 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+.DS_Store
+*.log
+*.pdf
+# ATO guides ship with the code.
+!ato-library/*.pdf
+manifest.csv
+Bills/
+*token*.json
+*token*.txt
+*.zip
+*.plugin
+
+# Local accounting data
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+__pycache__/
+*.pyc
+
+.venv/
+profile.json
+accounting-workspace.json
+
+
+# Real run output (search/review results, generated reports) — workspace state, not source
+/output/
+
+# Local preview/scratch artifacts; rendered from real runs so they carry
+# personal addresses and picker tokens
+/.scratch/
+
+# Workspace state left when the repo folder itself was used as a workspace:
+# saved invoices, review workbooks and account details. Never source.
+/invoices/
+/outputs/
+/reporting.json
+
+# ---- Private financial data: never commit, in any folder ----
+# Workspace folders (a workspace may sit inside or beside the repo)
+**/bankstatements/
+**/invoices/
+**/documents/
+**/backups/
+**/db/
+**/output/
+**/outputs/
+# Statements, invoices, receipts and exports
+*.xlsx
+*.xls
+*.xlsm
+*.ods
+*.csv
+*.ofx
+*.qif
+*.qbo
+*.qfx
+*.eml
+*.msg
+*.mbox
+*.docx
+*.png
+*.jpg
+*.jpeg
+*.heic
+*.webp
+*.tif
+*.tiff
+# Workspace settings and test answers drawn from real books
+reporting.json
+simulated_answers.json
+!tests/fixtures/simulated_answers.json
+.simulated-user-ok
+accounting-workspaces.json
+accounting-local-server.json
+accounting-personal-vendors.json
+# Credentials and keys
+*.pem
+*.key
+*.p12
+*credentials*.json
+client_secret*.json
+*.sqlite
+*.sqlite3
+# Local tool state
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/

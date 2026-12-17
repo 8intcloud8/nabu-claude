@@ -1,0 +1,20 @@
+{
+  "name": "nabu",
+  "interface": {
+    "displayName": "Nabu"
+  },
+  "plugins": [
+    {
+      "name": "nabu",
+      "category": "Productivity",
+      "source": {
+        "source": "local",
+        "path": "./"
+      },
+      "policy": {
+        "installation": "INSTALLED_BY_DEFAULT",
+        "authentication": "ON_USE"
+      }
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+interface:
+  display_name: "How to use Nabu for BAS and tax returns"
+  short_description: "Nabu walkthrough: set up, add records, review and export"
+  default_prompt: "Use $how-to-do-bas-or-tax-return to show me how to use Nabu for my BAS."
