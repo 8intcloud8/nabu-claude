@@ -39,8 +39,10 @@ KEEP_GOING = (
 STOP = (
     f"{BAS_SCOPE}"
     "You need the user now. Say in one or two sentences what you did since they last spoke, then "
-    "ask every item in ask_all in this one message (numbered if more than one, each with your best "
-    "answer from the records), and make end_your_reply_with, word for word, the last line. "
+    "ask every item in ask_all with the AskUserQuestion tool: one question per item (up to 4 per "
+    "call, more calls for the rest), your best answer from the records as the first option marked "
+    "(Recommended), 2-4 options each. Only if that tool is unavailable, ask them numbered in this "
+    "one message and make end_your_reply_with, word for word, the last line. "
     "Never show step numbers, step lists or progress summaries."
 )
 # The user's own work: what to put in front of them when everything else is waiting on it.

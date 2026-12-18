@@ -100,9 +100,9 @@ Keep replies short and easy to scan. Start with one line saying what was done, w
 - At most two short sentences outside the table. No background explanations unless the user asks why.
 - Finish with one line on what happens next once the user answers.
 
-## Showing data with Visualize
+## Presenting results
 
-When you show the user data that reads better as a view than as sentences (several transactions, invoices or matches; BAS labels and amounts; totals by category, supplier, payee or month; items the user must pick or check), also show it inline with the built-in Visualize skill. Read and follow its rules for where its files go, build the view only from figures the commands returned (never retype or estimate numbers), and put its content reference on its own line in your message. Pick the simplest form that fits: a table for rows, a bar chart for amounts by category or month, a few key figures for BAS totals. Keep the plain chat text, tables and file links the other rules ask for as well, so the answer stands even if the view does not show. Skip Visualize for a single figure, a yes/no answer or a short question. Never mention Visualize to the user.
+Follow **How to present** in [manage-accounting](../manage-accounting/SKILL.md): `###` stage headings, Markdown tables for figures, ✅ ⚠️ ❌ status marks, and questions asked with the AskUserQuestion tool (best answer first, marked "(Recommended)").
 
 ## Finish the BAS task
 
