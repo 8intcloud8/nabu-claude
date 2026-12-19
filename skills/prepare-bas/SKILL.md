@@ -21,6 +21,15 @@ If `ato-docs` is unavailable, follow [the bundled ATO workflow](../../references
 
 # Prepare BAS
 
+## Check requirements first
+
+Before anything else (before ATO research, before any command that writes), check every requirement and tell the user what is there and what is missing:
+1. Workspace set up: `accounting_store.py workspaces`. None: say so and offer [setup-accounting](../setup-accounting/SKILL.md).
+2. Source files: list `<workspace>/bankstatements/` and `<workspace>/invoices/`, and say how many files are there that are not yet imported.
+3. Books for the period: `accounting_store.py --db <db> workflow-status --start --end` (read-only). Group its `blockers` into: bank statements missing for the period, transactions not classified, invoices not extracted or matched, accounts not reconciled, BAS scope questions unanswered, other reviews.
+
+Show one checklist table (requirement | status ✅/❌ | what is needed) and stop. If anything is ❌, do not run `prepare-bas`: offer to fix it with [manage-accounting](../manage-accounting/SKILL.md) (it imports the statements and invoices, classifies, matches, reconciles and asks the scope questions), asked as one AskUserQuestion. Only when every row is ✅, or the user explicitly asks for a draft anyway (say it will be incomplete and list why), go on.
+
 On Windows, never run `python3`, `py` or `python` directly: Codex often cannot run them, and the command then fails with "file not found". Once per chat, run `powershell -NoProfile -ExecutionPolicy Bypass -File "<absolute path to ../../scripts/install/find_python.ps1>"` and use the path it prints in place of `python3` in every command in this skill, as `& "<python path>" "<absolute script path>" ...`. Use absolute paths for scripts and files.
 
 

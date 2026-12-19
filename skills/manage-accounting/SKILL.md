@@ -25,6 +25,8 @@ For BAS, read `workflow-status` (`../../scripts/ledger/accounting_store.py --db 
 
 **Choose the workspace if needed.** Reuse the workspace the user already selected for this request. If none is selected, run `../../scripts/ledger/accounting_store.py workspaces` and ask which workspace to use, listing the known folders and "a new folder". For a new folder run setup-accounting there. Use that workspace for the whole chat; never switch unless the user asks.
 
+**Check requirements before any work.** Once the workspace is chosen, and before extracting or classifying anything, list `bankstatements/` and `invoices/` (files not yet imported) and run `workflow-status` (read-only). Show the user one checklist table (requirement | status ✅/❌ | what is needed): workspace set up, bank statements covering the whole period for each account, invoices present, transactions classified, invoices matched, accounts reconciled, BAS scope questions answered. Say in one line what you will do next. If something only the user can supply is missing (no statements for the period or for an account, no invoices folder content), stop there and ask for it; otherwise carry on straight away.
+
 **Evidence-only requests.** If the user asks what is missing, use [tax evidence](../../references/tax-evidence.md) for that entity and period and finish with the evidence checklist.
 
 **Then start working.** Once the workspace is chosen, begin the first open piece of work straight away; do not ask "shall I". Reports are saved in `<root>/output`; nothing is posted without approval and nothing is lodged.
