@@ -46,7 +46,7 @@ ai-accounting/
 | allocate-running-costs | Apply business-use allocations |
 | classify-transactions | Post balanced ledger entries with GST evidence (Xero-style Australian chart of accounts) |
 | reconcile-accounts | Reconcile statement opening/closing balances |
-| prepare-bas | Draft G1/1A/1B GST workpaper |
+| prepare-bas-for-lodgement | Draft G1/1A/1B GST workpaper |
 | prepare-tax-report | Trial balance and annual accounting workpaper |
 
 All skills reuse the same local workspace. Gmail search/save are optional. No Xero account is required.

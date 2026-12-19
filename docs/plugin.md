@@ -20,7 +20,7 @@ computer; nothing is lodged.
 | allocate-running-costs | Business share of power, internet and phone |
 | classify-transactions | Codes transactions and posts entries with GST evidence |
 | reconcile-accounts | Checks statement opening and closing balances |
-| prepare-bas | Draft BAS GST workpaper |
+| prepare-bas-for-lodgement | Draft BAS GST workpaper |
 | prepare-tax-report | Trial balance and annual tax workpaper |
 | ato-docs | Official ATO guidance with page citations |
 | setup-xero-mcp | Optional Xero connection |

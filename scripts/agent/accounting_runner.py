@@ -102,7 +102,7 @@ def next_action(state, parked, goal):
         return {"code": code, "skill": worker[0]["skill"],
                 "why": [p["text"] for p in worker if p["code"] == code]}
     if not state["problems"] and not state.get("drafted"):
-        return {"code": "draft", "skill": "prepare-bas" if goal == "bas" else "prepare-tax-report",
+        return {"code": "draft", "skill": "prepare-bas-for-lodgement" if goal == "bas" else "prepare-tax-report",
                 "why": ["All problems clear; produce the draft"]}
     return None
 

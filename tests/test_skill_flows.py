@@ -143,7 +143,7 @@ class SkillFlowTests(unittest.TestCase):
     def test_bas_dashboard_chat_summary(self):
         self.set_up_workspace()
         self.import_bank_csv()
-        out = self.run_skill("prepare-bas", "bas/bas_dashboard.py", "--db", self.db,
+        out = self.run_skill("prepare-bas-for-lodgement", "bas/bas_dashboard.py", "--db", self.db,
                              "--start", START, "--end", END, "--chat")
         self.assertIn("BAS", out.stdout)
 
@@ -203,7 +203,7 @@ class SkillWindowsInstructionTests(unittest.TestCase):
 
     def test_data_skills_follow_claude_presentation_rules(self):
         data_skills = ["allocate-running-costs", "classify-transactions", "extract-bankstatements",
-                       "extract-invoices", "manage-accounting", "match-payments", "prepare-bas",
+                       "extract-invoices", "manage-accounting", "match-payments", "prepare-bas-for-lodgement",
                        "prepare-tax-report", "reconcile-accounts", "review-invoices"]
         missing = []
         for name in data_skills:
@@ -233,7 +233,7 @@ class SkillWindowsInstructionTests(unittest.TestCase):
             self.assertIn(phrase, tax)
         for tax_topic in ("$82.50", "31 October", "non-cash method", "item 7"):
             self.assertNotIn(tax_topic, bas + tax)
-        for internal_name in ("prepare-bas", "prepare-tax-report", "manage-accounting", "visualize"):
+        for internal_name in ("prepare-bas-for-lodgement", "prepare-bas", "prepare-tax-report", "manage-accounting", "visualize"):
             self.assertNotIn(internal_name, (bas + tax).lower())
         self.assertNotIn("scripts/", text)
         self.assertTrue((skill / "agents/openai.yaml").is_file())
@@ -249,7 +249,7 @@ class SkillWindowsInstructionTests(unittest.TestCase):
         # Codex shows the model only ~24 characters of each description.
         self.assertTrue(desc("how-to-do-bas-or-tax-return").startswith("How to do BAS/tax return"))
         self.assertIn("never answer in your own words", desc("how-to-do-bas-or-tax-return"))
-        self.assertIn("how-to-do-bas-or-tax-return", desc("prepare-bas"))
+        self.assertIn("how-to-do-bas-or-tax-return", desc("prepare-bas-for-lodgement"))
         self.assertIn("what is the process to do the BAS?", desc("how-to-do-bas-or-tax-return"))
         self.assertIn("even if an accounting folder is already set up", desc("how-to-do-bas-or-tax-return"))
         self.assertIn("goes to how-to-do-bas-or-tax-return", desc("manage-accounting"))
@@ -259,7 +259,7 @@ class SkillWindowsInstructionTests(unittest.TestCase):
 
     def test_data_skills_answer_with_a_problem_table(self):
         data_skills = ["allocate-running-costs", "classify-transactions", "extract-bankstatements",
-                       "extract-invoices", "manage-accounting", "match-payments", "prepare-bas",
+                       "extract-invoices", "manage-accounting", "match-payments", "prepare-bas-for-lodgement",
                        "prepare-tax-report", "reconcile-accounts", "review-invoices"]
         missing = []
         for name in data_skills:

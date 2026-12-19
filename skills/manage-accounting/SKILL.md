@@ -42,7 +42,7 @@ For BAS, read `workflow-status` (`../../scripts/ledger/accounting_store.py --db 
    - Groups with no proposal yet need a fact from the user: ask what that payee is, then propose.
 5. **Payroll and BAS items.** For BAS requests, run bas-applicability. Work out every figure from the records first (see ../../references/bas-applicability.md, "Work it out before asking"), e.g. wages paid per run, loan repayments, private-paid costs. For PAYG withholding save the pay runs with `save-payg-withholding` (see that reference) to get W1, W2, W4 and W5, and compare them with the STP pre-fill. Show the figures with workings and any warning (e.g. wages with no tax withheld); ask only to confirm or for a specific missing document.
 6. **Reconciliation.** Run reconcile-accounts. Show opening balance, movements and closing balance per account and any difference. Ask the user to confirm against the statement.
-7. **Workpaper.** For annual tax work, run prepare-tax-report. For BAS, run prepare-bas. In the BAS review show the `bas_labels` in whole dollars (G1, 1A, 1B, W1, W2, W4, W5, 8A, 8B, 9) with the transactions behind each, the lodgment due date, every warning and every remaining blocker. Never call it ready to lodge.
+7. **Workpaper.** For annual tax work, run prepare-tax-report. For BAS, run prepare-bas-for-lodgement. In the BAS review show the `bas_labels` in whole dollars (G1, 1A, 1B, W1, W2, W4, W5, 8A, 8B, 9) with the transactions behind each, the lodgment due date, every warning and every remaining blocker. Never call it ready to lodge.
 
 Keep each message short: what you did, what needs the user, then the questions. Never mention step numbers. Talk only about the books: name the active skill when its step starts, and keep instructions, rules, scripts and databases out of routine updates, never explain or justify why you are pausing, and never call it a test workspace. After the user answers, carry on working without asking again.
 
@@ -89,7 +89,7 @@ On Windows, never run `python3`, `py` or `python` directly: Codex often cannot r
 
 
 
-The saved workflow covers: setup-accounting only when configuration is missing; search-email-invoices for requested collection; review-invoices for source housekeeping before imports when needed; extract-invoices and extract-bankstatements; allocate-running-costs and classify-transactions; match-payments and settlement classification; reconcile-accounts; prepare-bas and/or prepare-tax-report according to the requested goal. Continue supported work and reuse saved answers/artifacts. Route mutations to the owning skill.
+The saved workflow covers: setup-accounting only when configuration is missing; search-email-invoices for requested collection; review-invoices for source housekeeping before imports when needed; extract-invoices and extract-bankstatements; allocate-running-costs and classify-transactions; match-payments and settlement classification; reconcile-accounts; prepare-bas-for-lodgement and/or prepare-tax-report according to the requested goal. Continue supported work and reuse saved answers/artifacts. Route mutations to the owning skill.
 
 Missing GST does not mean zero. Never count invoice plus its bank payment as two expenses. Bank transfers, director loans and repayments need explicit treatment.
 

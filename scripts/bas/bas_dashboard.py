@@ -55,7 +55,7 @@ REVIEWS = {
     "tax_adjustments": "Review tax adjustments",
 }
 CONTINUE = "$manage-accounting Continue my BAS for {period}."
-PREPARE = "$prepare-bas Prepare the BAS draft for {period}."
+PREPARE = "$prepare-bas-for-lodgement Prepare the BAS draft for {period}."
 SANDBOX_BLOCKED = local_server.sandbox_blocked(
     "the BAS dashboard",
     "Until then run this command without --serve: it saves the dashboard as a file that "

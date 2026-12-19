@@ -1,11 +1,11 @@
 ---
-name: prepare-bas
+name: prepare-bas-for-lodgement
 description: "Prepare the Australian Simpler BAS draft (G1, 1A, 1B) from approved transactions and list missing evidence. Use when the user asks for BAS figures, a BAS draft or how much GST to pay for a quarter. Not for how to do a BAS (\"how to do my bas\"): that goes to how-to-do-bas-or-tax-return."
 ---
 
 ## Tell the user which skill is running
 
-After loading these instructions and before doing this work, say in chat: “I’m using Nabu’s Prepare BAS skill.” Use this as the opening update for a direct request. Within a longer workflow, include it in the progress update for this step. Say it once per request when this skill is actually used. If a worker runs it, the coordinator gives the update.
+After loading these instructions and before doing this work, say in chat: “I’m using Nabu’s Prepare BAS for Lodgement skill.” Use this as the opening update for a direct request. Within a longer workflow, include it in the progress update for this step. Say it once per request when this skill is actually used. If a worker runs it, the coordinator gives the update.
 
 ## Shared case memory
 
@@ -19,7 +19,7 @@ If `ato-docs` is unavailable, follow [the bundled ATO workflow](../../references
 
 
 
-# Prepare BAS
+# Prepare BAS for Lodgement
 
 ## Check requirements first
 

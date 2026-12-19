@@ -114,7 +114,7 @@ Setup creates an accounting folder you choose:
 5. Accounts reconciled
 6. BAS scope questions answered: wages, PAYG instalments, vehicles, loans and so on
 
-"Manage BAS for July to September" does steps 3–6 for you once the files are in the folders. "Prepare BAS" on its own does none of them: if anything is missing, it stops and offers to run "Manage BAS" first.
+"Manage BAS for July to September" does steps 3–6 for you once the files are in the folders. "Prepare BAS for Lodgement" (the last step) on its own does none of them: if anything is missing, it stops and offers to run "Manage BAS" first.
 
 ## Included skills
 
@@ -133,7 +133,7 @@ Codex can choose a skill from your request. To name one directly, say **Use Nabu
 | [`classify-transactions`](skills/classify-transactions/SKILL.md) | Propose the account and GST for each bank transaction; you approve. Missing invoices leave GST pending instead of stopping everything. |
 | [`allocate-running-costs`](skills/allocate-running-costs/SKILL.md) | Work out the business share of electricity, internet and phone costs. |
 | [`reconcile-accounts`](skills/reconcile-accounts/SKILL.md) | Check imported transactions against statement opening and closing balances. |
-| [`prepare-bas`](skills/prepare-bas/SKILL.md) | Work out G1, 1A and 1B from approved transactions and flag missing evidence. |
+| [`prepare-bas-for-lodgement`](skills/prepare-bas-for-lodgement/SKILL.md) | Final step: work out G1, 1A and 1B from approved transactions and flag missing evidence. |
 | [`prepare-tax-report`](skills/prepare-tax-report/SKILL.md) | Prepare a trial balance and income and expense workpaper for annual tax review. |
 | [`ato-docs`](skills/ato-docs/SKILL.md) | Find official ATO guidance for BAS, GST, deductions and income tax. |
 | [`upload-invoices-drive`](skills/upload-invoices-drive/SKILL.md) | Upload invoices and receipts to Google Drive and organise them by month. |

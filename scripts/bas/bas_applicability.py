@@ -85,7 +85,7 @@ CATALOG = {
             "group": "BAS obligations",
             "question": value[0],
             "next_action": value[1],
-            "owner_skill": "prepare-bas",
+            "owner_skill": "prepare-bas-for-lodgement",
         }
         for key, value in OBLIGATIONS.items()
     },

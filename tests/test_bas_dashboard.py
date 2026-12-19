@@ -37,7 +37,7 @@ class BasDashboardTests(unittest.TestCase):
     def test_steps_with_no_problems_are_done_and_draft_becomes_ready(self):
         steps = bas_dashboard.build_steps([], "p")
         self.assertEqual([s["state"] for s in steps], ["done"] * 6 + ["ready"])
-        self.assertIn("$prepare-bas", steps[-1]["request"])
+        self.assertIn("$prepare-bas-for-lodgement", steps[-1]["request"])
 
     def test_reading_never_changes_the_database(self):
         before = hashlib.sha256(self.db.read_bytes()).hexdigest()

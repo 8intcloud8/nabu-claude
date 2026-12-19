@@ -73,7 +73,7 @@ class RunnerTests(unittest.TestCase):
     def test_runs_draft_when_clear_then_finishes(self):
         result, calls = self.run_with([state(), state(drafted=True)], reply())
         self.assertEqual("finished", result["stop"])
-        self.assertEqual("prepare-bas", result["turns"][0]["action"]["skill"])
+        self.assertEqual("prepare-bas-for-lodgement", result["turns"][0]["action"]["skill"])
 
     def test_setup_missing_stops_without_worker(self):
         result, calls = self.run_with([{"setup_missing": True, "problems": []}], reply())
