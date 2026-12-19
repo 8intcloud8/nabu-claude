@@ -105,6 +105,17 @@ Setup creates an accounting folder you choose:
 - `invoices/`: bills and receipts, including ones saved from Gmail.
 - `output/`: Excel workbooks and BAS and tax workpapers it produces.
 
+**Before the BAS: the books need transactions.** The BAS is worked out only from bank transactions already imported and approved. With no transactions for the quarter, there is nothing to calculate. Before drafting, Nabu checks every requirement and shows a ✅/❌ list of what's missing:
+
+1. Bank statements for the whole quarter, for every account, in `bankstatements/`
+2. Bills and receipts in `invoices/`
+3. Transactions imported, classified (account and GST) and approved
+4. Invoices matched to payments
+5. Accounts reconciled
+6. BAS scope questions answered: wages, PAYG instalments, vehicles, loans and so on
+
+"Manage BAS for July to September" does steps 3–6 for you once the files are in the folders. "Prepare BAS" on its own does none of them: if anything is missing, it stops and offers to run "Manage BAS" first.
+
 ## Included skills
 
 Codex can choose a skill from your request. To name one directly, say **Use Nabu’s Extract Bank Statements skill to extract my bank statements**. Each Nabu skill names itself in chat when it starts. You can use the same wording with any skill listed below.
