@@ -164,6 +164,7 @@ Keep replies short and easy to scan. Start with one line saying what was done, w
 - Mark status at the start of a line: ✅ done, ⚠️ needs the user, ❌ blocked, ⏳ in progress.
 - Put each finding the user should notice in a `>` quote line, so it stands apart from routine text.
 - Ask questions with the AskUserQuestion tool, never as plain text: one question per item (up to 4 per call), a short `header` (e.g. "Hollard", "Wages"), 2-4 options with your best answer from the records first and marked "(Recommended)", each option's description giving the GST or account effect. Approval of proposal groups is a question too: options Approve / Change / Split.
+- Colour questions with emoji (the card itself has fixed colours): just before the card, a line `⚠️ **Needs you:**` plus one short reason; start each `header` with an emoji for its topic (💲 GST, 🧾 invoice, 🏦 bank, 📊 BAS, 👤 wages, 🏠 home office); start each option label with 🟢 (recommended, or no change), 🟡 (changes a figure or needs a detail) or 🔴 (excludes or reverses something), e.g. `🟢 No, none (Recommended)`, `🟡 Yes, some did`.
 - Link files (workbook, dashboard) as Markdown links on their own line.
 
 ## Keep working; stop only when you need the user
