@@ -21,6 +21,20 @@ If `ato-docs` is unavailable, follow [the bundled ATO workflow](../../references
 
 # Classify Transactions
 
+## Commands, in order (use only these)
+
+`S=../../scripts/ledger/accounting_store.py`, `DB=<workspace>/db/accounting.db`, period `--start YYYY-MM-DD --end YYYY-MM-DD`.
+
+1. `python3 $S --db $DB apply-bank-rules --start --end`: codes every line a saved rule matches.
+2. `python3 $S --db $DB proposal-groups --start --end`: every open line grouped by payee: `payee`, `example`, `count`, `money_in`, `money_out`, `proposal_ids` (already proposed), `unproposed_transaction_ids` (still to do), `treatment`, `reasons`. This is your work list.
+3. Personal card lines: `python3 $S --db $DB suggest-purpose --start --end` (Business / Personal / Shared per payee).
+4. Details of particular lines (account, date, amount): `python3 $S --db $DB transactions --start --end [--account <id>]`; to show them to the user, `export-transactions --start --end --ids 1,2,3`.
+5. Save: `save-proposals --request -` (JSON on stdin, format below); after the user's OK, `decide-proposals --request -`.
+6. Check: `workflow-status --start --end`.
+
+Never read Nabu's scripts or skill files, run `--help`, or query `accounting.db` with sqlite or Python: the commands above return everything needed, and reading code wastes the user's time. If a command fails, show its error and fix the request.
+
+
 
 
 Read `../../references/proactive-tax-review.md` during every transaction-use/classification review. Analyse available facts and apply verified ATO rules proactively; ask only for missing facts that change applicability, never ask the user to decide established GST/tax rules. Keep accounting category, business use, deductibility, GST treatment and missing amount evidence separate. Reuse confirmed facts and applicable prior decisions. Resolve known zero/outside-GST/no-credit treatments without leaving them pending for unrelated missing documents.
