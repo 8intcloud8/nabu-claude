@@ -34,7 +34,7 @@ KEEP_GOING = (
     "Do not stop and do not ask permission: do do_next now, then keep working through the rest "
     "of the period in BAS order. Stop only when you need a fact only the user knows, a missing "
     "document, or the user's OK to post. Never end a reply with a promise such as \"I'll continue "
-    "with...\": do the work instead. Never show step numbers, step lists or progress summaries."
+    "with...\": do the work instead. Start the reply with `say_first` (the output's first line), word for word, and use plain English: no account codes, Dr/Cr or bookkeeping jargon."
 )
 STOP = (
     f"{BAS_SCOPE}"
@@ -44,7 +44,7 @@ STOP = (
     "(Recommended), 2-4 options each, coloured with emoji as in How to present (⚠️ line before, "
     "topic emoji in header, 🟢/🟡/🔴 option labels). Only if that tool is unavailable, ask them numbered in this "
     "one message and make end_your_reply_with, word for word, the last line. "
-    "Never show step numbers, step lists or progress summaries."
+    "Start the reply with `say_first` (the output's first line), word for word, and use plain English: no account codes, Dr/Cr or bookkeeping jargon."
 )
 # The user's own work: what to put in front of them when everything else is waiting on it.
 USER_ENDINGS = {
@@ -180,6 +180,36 @@ def ask_all(db_path, start, end, first):
     return list(dict.fromkeys(q for q in asked if q))
 
 
+STAGES = {1: "Setup", 2: "Bank statements", 3: "Invoices", 4: "Transactions",
+          5: "Wages and BAS items", 6: "Reconcile", 7: "BAS draft"}
+# What is left at a stage, in the user's words. {n} is the count, {s} the plural ending.
+LEFT = {
+    "intake_question": "{n} setup question{s} open",
+    "statements_unread": "{n} statement file{s} to import",
+    "invoices_unread": "{n} invoice file{s} to read",
+    "invoice_review": "{n} invoice{s} to check",
+    "transactions_unclassified": "{n} transaction{s} to sort",
+    "proposals_awaiting_approval": "{n} waiting for your OK",
+    "gst_pending": "{n} GST item{s} to settle",
+    "reconciliation_required": "balances to check",
+    "invoices_missing": "{n} tax invoice{s} missing",
+}
+
+
+def progress(first, questions=0):
+    """One plain line for the top of every reply: where the BAS is up to."""
+    if first is None:
+        return "📍 Step 7/7 BAS draft · ready for your review"
+    step = min(max(int(first.get("step") or 1), 1), 7)
+    n = first.get("count") or 1
+    left = LEFT.get(first["code"])
+    left = left.format(n=n, s="" if n == 1 else "s") if left else clean(first["text"])[:60]
+    line = f"📍 Step {step}/7 {STAGES[step]} · {left}"
+    if questions:
+        line += f" · {questions} question{'' if questions == 1 else 's'} for you"
+    return line
+
+
 def action(problem):
     """`question(problem)` as an instruction: "Classify the 13 uncategorised transactions"."""
     text = question(problem).removeprefix("Shall I ").removesuffix("?").removesuffix(" now")
@@ -192,10 +222,12 @@ def guidance(db_path, start=None, end=None):
     first = first_problem(db_path, start, end)
     period = f"{start} to {end}"
     if first is not None and first["who"] == "user":
-        return {"keep_going": False, "period": period, "instruction": STOP,
-                "needs_user": clean(first["text"]), "ask_all": ask_all(db_path, start, end, first),
+        asked = ask_all(db_path, start, end, first)
+        return {"keep_going": False, "period": period, "progress": progress(first, len(asked)),
+                "instruction": STOP, "needs_user": clean(first["text"]), "ask_all": asked,
                 "end_your_reply_with": USER_ENDINGS.get(first["code"], question(first))}
-    return {"keep_going": True, "period": period, "instruction": KEEP_GOING,
+    return {"keep_going": True, "period": period, "progress": progress(first),
+            "instruction": KEEP_GOING,
             "do_next": action(first) if first else "Prepare the BAS draft and show it to the user"}
 
 

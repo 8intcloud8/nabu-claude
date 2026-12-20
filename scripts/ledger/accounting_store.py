@@ -460,6 +460,9 @@ def main() -> None:
                 result["next_step"] = guide
         if args.command in compact_output.COMMANDS and isinstance(result, dict) and not getattr(args, "full", False):
             result = compact_output.compact(result)
+        if isinstance(result, dict) and isinstance(result.get("next_step"), dict) and result["next_step"].get("progress"):
+            # First line of the output, so a reply can open with it even when the rest is cut short.
+            result = {"say_first": result["next_step"]["progress"], **result}
         print(json.dumps(result, indent=2))
     except (ValueError, KeyError, TypeError, OSError, sqlite3.Error, subprocess.CalledProcessError) as exc:
         print(json.dumps({"error": str(exc)}), file=sys.stderr)

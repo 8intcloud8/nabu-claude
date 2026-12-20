@@ -188,3 +188,21 @@ class NextStepTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ProgressLineTests(unittest.TestCase):
+    def test_names_step_stage_count_and_questions(self):
+        first = {"code": "transactions_unclassified", "step": 4, "count": 253, "text": "253 unclassified"}
+        self.assertEqual(next_step.progress(first, 3),
+                         "📍 Step 4/7 Transactions · 253 transactions to sort · 3 questions for you")
+
+    def test_singular_and_no_questions(self):
+        first = {"code": "invoice_review", "step": 3, "count": 1, "text": "x"}
+        self.assertEqual(next_step.progress(first), "📍 Step 3/7 Invoices · 1 invoice to check")
+
+    def test_unknown_code_uses_plain_text(self):
+        first = {"code": "transfers_unmatched", "step": 6, "count": 1, "text": "Transfers do not net"}
+        self.assertEqual(next_step.progress(first), "📍 Step 6/7 Reconcile · Transfers do not net")
+
+    def test_nothing_open_is_ready_for_review(self):
+        self.assertEqual(next_step.progress(None), "📍 Step 7/7 BAS draft · ready for your review")
