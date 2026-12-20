@@ -10,6 +10,9 @@ import zipfile
 from pathlib import Path
 
 
+CLAUDE_ROOT = '${CLAUDE_PLUGIN_ROOT}'
+
+
 def validate(plugin: Path) -> dict:
     """Check required author metadata and reject nonportable launch paths."""
     manifest = json.loads((plugin / '.codex-plugin/plugin.json').read_text(encoding="utf-8"))
@@ -24,18 +27,24 @@ def validate(plugin: Path) -> dict:
     for name, server in servers.items():
         if 'command' not in server:
             continue
-        if '${' in json.dumps(server):
-            raise ValueError(f'{name}: unresolved variable in launch configuration')
-        if server.get('cwd') != '.':
-            raise ValueError(f'{name}: use plugin-relative cwd="."')
         args = server.get('args', [])
+        # Claude Code sets ${CLAUDE_PLUGIN_ROOT} to the installed plugin folder: the one variable allowed,
+        # and only as the start of the launcher path.
+        first = args[0] if args else ''
+        claude_root = first.startswith(CLAUDE_ROOT + '/')
+        if claude_root:
+            first = first[len(CLAUDE_ROOT) + 1:]
+        if '${' in json.dumps({**server, 'args': [first, *args[1:]]}):
+            raise ValueError(f'{name}: unresolved variable in launch configuration')
+        if not claude_root and server.get('cwd') != '.':
+            raise ValueError(f'{name}: use plugin-relative cwd="."')
         if server['command'] != '/bin/sh' or not args:
             raise ValueError(f'{name}: expected packaged shell launcher')
-        launcher = (plugin / args[0]).resolve()
-        if Path(args[0]).is_absolute() or not launcher.is_relative_to(plugin.resolve()):
+        launcher = (plugin / first).resolve()
+        if Path(first).is_absolute() or not launcher.is_relative_to(plugin.resolve()):
             raise ValueError(f'{name}: launcher escapes plugin')
         if not launcher.is_file():
-            raise ValueError(f'{name}: launcher missing: {args[0]}')
+            raise ValueError(f'{name}: launcher missing: {first}')
     return servers
 
 
@@ -72,9 +81,11 @@ def smoke(plugin: Path, expected_tools: list[str]) -> None:
             raise ValueError(f'{name}: local smoke test requires stdio')
         env = dict(os.environ)
         env.pop('CODEX_PLUGIN_ROOT', None)
+        env['CLAUDE_PLUGIN_ROOT'] = str(plugin)
+        args = [arg.replace(CLAUDE_ROOT, str(plugin)) for arg in server['args']]
         with tempfile.TemporaryFile(mode='w+') as errors:
             process = subprocess.Popen(
-                [server['command'], *server['args']], cwd=plugin,
+                [server['command'], *args], cwd=plugin,
                 env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                 stderr=errors, text=True,
             )

@@ -58,7 +58,15 @@ class McpPackageTests(unittest.TestCase):
                     (root / '.mcp.json').write_text(json.dumps({'mcpServers': {'test': {'command': '/bin/sh', 'args': [path, '--stdio'], 'cwd': '.'}}}))
                     with self.assertRaises(ValueError):
                         validate(root)
+            for path in ('${CLAUDE_PLUGIN_ROOT}/../launch.sh', '${CLAUDE_PLUGIN_ROOT}/missing.sh',
+                         'server/${CLAUDE_PLUGIN_ROOT}/launch.sh'):
+                with self.subTest(path=path):
+                    (root / '.mcp.json').write_text(json.dumps({'mcpServers': {'test': {'command': '/bin/sh', 'args': [path]}}}))
+                    with self.assertRaises(ValueError):
+                        validate(root)
             (root / '.mcp.json').write_text(json.dumps({'mcpServers': {'test': {'command': '/bin/sh', 'args': ['server/launch.sh', '--stdio'], 'cwd': '.'}}}))
+            self.assertIn('test', validate(root))
+            (root / '.mcp.json').write_text(json.dumps({'mcpServers': {'test': {'command': '/bin/sh', 'args': ['${CLAUDE_PLUGIN_ROOT}/server/launch.sh']}}}))
             self.assertIn('test', validate(root))
 
     def test_smoke_rejects_no_servers(self):

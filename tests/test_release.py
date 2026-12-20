@@ -130,7 +130,12 @@ class ReleaseTests(unittest.TestCase):
             sources = set()
             for guide in guides:
                 filename = prefix + guide["file"]
-                self.assertIn(filename, archive.namelist())
+                if filename not in archive.namelist():
+                    # Original ATO PDFs are left out to keep the download small (see ato-library/README.md);
+                    # search and quotes use the index text.
+                    self.assertTrue(filename.endswith(".pdf"), filename)
+                    self.assertTrue(guide["pages"], filename)
+                    continue
                 self.assertEqual(guide["sha256"], hashlib.sha256(archive.read(filename)).hexdigest(), filename)
                 self.assertFalse(any("\0" in page for page in guide["pages"]), filename)
                 sources.add(filename)
