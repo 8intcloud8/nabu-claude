@@ -1,11 +1,14 @@
 """What data the books hold for a period, shown to the user before any BAS work starts.
 
-Read-only. Returns the figures and a ready-to-paste `markdown` overview, so every start
-looks the same and the user can check the data before anything is worked out.
+Read-only on the books. Writes an Excel workbook (Overview, Bank accounts, Payees,
+Transactions, Invoices) for the user to look through, and returns a short `markdown`
+summary with its link, so every start looks the same.
 """
 
 import sqlite3
 from contextlib import closing
+from datetime import date
+from pathlib import Path
 
 
 def money(cents):
@@ -56,39 +59,89 @@ def overview(db, start, end):
                          "waiting_for_ok": waiting, "to_sort": to_sort},
         "wages_saved": bool(wages),
     }
-    result["markdown"] = markdown(result)
     return result
 
 
-def markdown(o):
-    b, period = o["business"], o["period"]
-    gst = "not GST registered" if b["gst_registered"] is False else f"GST {b['gst_basis']} basis"
-    lines = [f"### What I have for {period['start']} to {period['end']}",
-             f"**{b['name']}** ({b['entity_type'].replace('_', ' ')}, {gst})", "",
-             "| Bank account | Transactions | From | To | Money in | Money out |",
-             "|---|--:|---|---|--:|--:|"]
+def invoice_rows(db, start, end):
+    return db.execute(
+        "SELECT i.id, i.invoice_date, coalesce(i.supplier,''), coalesce(i.invoice_number,''), "
+        "coalesce(r.role,'purchase'), i.total_cents, i.gst_cents, i.review_status, "
+        "EXISTS(SELECT 1 FROM document_dispositions d WHERE d.invoice_id=i.id AND d.start=? AND d.end=? "
+        "AND d.status='excluded'), (SELECT min(path) FROM document_sources s WHERE s.document_id=i.document_id) "
+        "FROM invoices i LEFT JOIN invoice_roles r ON r.invoice_id=i.id "
+        "WHERE i.invoice_date BETWEEN ? AND ? OR i.invoice_date IS NULL ORDER BY i.invoice_date, i.id",
+        (start, end, start, end)).fetchall()
+
+
+def workbook(db, o, output):
+    from openpyxl import Workbook
+    from scripts.ledger import proposal_store
+    from scripts.reports import workbook_style as style
+
+    start, end = o["period"]["start"], o["period"]["end"]
+    book = Workbook()
+    book.remove(book.active)
+    accounts = book.create_sheet("Bank accounts")
+    accounts.append(["Bank account", "Transactions", "From", "To", "Money in", "Money out"])
     for a in o["bank_accounts"]:
-        lines.append(f"| {a['account']} | {a['transactions']} | {a['first_date']} | {a['last_date']} "
-                     f"| {money(a['money_in_cents'])} | {money(a['money_out_cents'])} |")
-    if not o["bank_accounts"]:
-        lines.append("| ❌ none for this period | 0 | | | | |")
-    inv = o["invoices"]
-    lines += ["", "| Invoices dated in the period | Count | Total | GST |", "|---|--:|--:|--:|"]
-    for role, label in (("sale", "Sales"), ("purchase", "Purchases and receipts")):
-        lines.append(f"| {label} | {inv[role]['count']} | {money(inv[role]['total_cents'])} "
-                     f"| {money(inv[role]['gst_cents'])} |")
-    t, files = o["transactions"], o["files_not_imported"]
-    lines += ["",
-              f"- Transactions: **{t['done']} done**, {t['waiting_for_ok']} waiting for your OK, "
-              f"{t['to_sort']} still to sort (of {t['total']}).",
-              f"- Invoices needing a check: {o['invoices_needing_review']}.",
-              f"- Wages and tax withheld: {'saved' if o['wages_saved'] else 'not saved yet'}.",
-              f"- Files not imported yet: {files['bankstatements']} bank statement, "
-              f"{files['invoices']} invoice."]
-    return "\n".join(lines)
+        accounts.append([a["account"], a["transactions"], a["first_date"], a["last_date"],
+                         a["money_in_cents"] / 100, a["money_out_cents"] / 100])
+    style.as_table(accounts, "BankAccounts", money=("Money in", "Money out"), widths={
+        "Bank account": 36, "Transactions": 13, "From": 12, "To": 12, "Money in": 15, "Money out": 15})
+    proposal_store.transaction_sheets(book, proposal_store.transaction_rows(db, start, end), "Payees")
+    invoices = book.create_sheet("Invoices")
+    invoices.append(["ID", "Date", "Supplier or customer", "Number", "Type", "Total", "GST", "Status", "File"])
+    for iid, day, who, number, role, total, gst, review, excluded, path in invoice_rows(db, start, end):
+        status = "Excluded" if excluded else ("Checked" if review == "verified" else "Needs check")
+        invoices.append([iid, day or "no date", proposal_store.cell(who), proposal_store.cell(number),
+                         "Sale" if role == "sale" else "Purchase", (total or 0) / 100,
+                         None if gst is None else gst / 100, status, path or ""])
+    style.as_table(invoices, "Invoices", money=("Total", "GST"), widths={
+        "ID": 7, "Date": 12, "Supplier or customer": 32, "Number": 16, "Type": 10, "Total": 13,
+        "GST": 11, "Status": 13, "File": 50})
+    b, t, inv = o["business"], o["transactions"], o["invoices"]
+    style.overview(book, f"{b['name']}: data for the BAS", f"{start} to {end}", [
+        ("GST basis", b["gst_basis"] if b["gst_registered"] is not False else "not registered", False),
+        ("Bank accounts", len(o["bank_accounts"]), False),
+        ("Transactions", t["total"], False), ("Classified", t["done"], False),
+        ("Proposed", t["waiting_for_ok"], False), ("Not classified", t["to_sort"], False),
+        ("Sales invoices", inv["sale"]["count"], False), ("Sales total", inv["sale"]["total_cents"] / 100, True),
+        ("GST on sales", inv["sale"]["gst_cents"] / 100, True),
+        ("Purchase invoices", inv["purchase"]["count"], False),
+        ("GST on purchases", inv["purchase"]["gst_cents"] / 100, True),
+        ("Invoices needing a check", o["invoices_needing_review"], False),
+        ("Wages saved", "yes" if o["wages_saved"] else "no", False),
+        ("Files not imported", o["files_not_imported"]["bankstatements"] + o["files_not_imported"]["invoices"], False)])
+    output.parent.mkdir(parents=True, exist_ok=True)
+    book.save(output)
 
 
-def overview_for(path, start, end, connect):
+def markdown(o):
+    b, period, t, inv, files = o["business"], o["period"], o["transactions"], o["invoices"], o["files_not_imported"]
+    gst = "not GST registered" if b["gst_registered"] is False else f"GST {b['gst_basis']} basis"
+    path = o["workbook"].replace(" ", "%20")
+    return "\n".join([
+        f"### What I have for {period['start']} to {period['end']}",
+        f"**{b['name']}** ({b['entity_type'].replace('_', ' ')}, {gst})", "",
+        f"- Bank: {len(o['bank_accounts'])} account{'' if len(o['bank_accounts']) == 1 else 's'}, "
+        f"{t['total']} transactions ({t['done']} done, {t['waiting_for_ok']} waiting for your OK, {t['to_sort']} to sort).",
+        f"- Invoices: {inv['sale']['count']} sales {money(inv['sale']['total_cents'])}, "
+        f"{inv['purchase']['count']} purchases {money(inv['purchase']['total_cents'])}; "
+        f"{o['invoices_needing_review']} need a check.",
+        f"- Wages and tax withheld: {'saved' if o['wages_saved'] else 'not saved yet'}. "
+        f"Files not imported: {files['bankstatements'] + files['invoices']}.", "",
+        f"[Open the data in Excel]({path})"])
+
+
+def overview_for(path, start, end, connect, output=None):
+    from scripts.ledger import product_store
+
+    output = Path(output) if output else (product_store.root_for(path) / "output" / date.today().isoformat()
+                                          / "reports" / f"Data for BAS {start} to {end}.xlsx")
     with closing(connect(path)) as db:
         db.row_factory = sqlite3.Row
-        return overview(db, start, end)
+        result = overview(db, start, end)
+        workbook(db, result, output)
+    result["workbook"] = str(output)
+    result["markdown"] = markdown(result)
+    return result

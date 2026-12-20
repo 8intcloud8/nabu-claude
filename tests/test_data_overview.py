@@ -26,7 +26,9 @@ class DataOverviewTests(unittest.TestCase):
                 "business_id": "acme", "legal_name": "Acme Pty Ltd", "entity_type": "company",
                 "gst_registered": True, "gst_basis": "cash"}))
             result = run(db, "data-overview", "--start", "2026-07-01", "--end", "2026-09-30")
+            self.assertTrue(Path(result["workbook"]).is_file())
+            self.assertTrue(Path(result["workbook"]).resolve().is_relative_to(Path(folder).resolve()))
         self.assertEqual(result["transactions"], {"total": 0, "done": 0, "waiting_for_ok": 0, "to_sort": 0})
         self.assertEqual(result["invoices"]["sale"]["count"], 0)
         self.assertIn("Acme Pty Ltd", result["markdown"])
-        self.assertIn("❌ none for this period", result["markdown"])
+        self.assertIn("Open the data in Excel", result["markdown"])

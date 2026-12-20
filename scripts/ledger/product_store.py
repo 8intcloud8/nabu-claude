@@ -1759,7 +1759,7 @@ def add_commands(sub):
         cmd = sub.add_parser(name)
         cmd.add_argument("--start", required=True)
         cmd.add_argument("--end", required=True)
-        if name in ("bas-applicability", "export-proposals", "export-transactions"):
+        if name in ("bas-applicability", "export-proposals", "export-transactions", "data-overview"):
             cmd.add_argument("--output", type=Path)
         if name == "export-transactions":
             cmd.add_argument("--ids", help="Comma-separated transaction IDs; omit for all in the period")
@@ -1862,7 +1862,7 @@ def dispatch(args, connect):
     if args.command == "data-overview":
         from scripts.ledger import data_overview
 
-        return data_overview.overview_for(args.db, *period(args.start, args.end), connect)
+        return data_overview.overview_for(args.db, *period(args.start, args.end), connect, args.output)
     if args.command == "gst-reconciliation":
         from scripts.reports import gst_reconciliation
 
