@@ -1,8 +1,8 @@
 """What data the books hold for a period, shown to the user before any BAS work starts.
 
-Read-only on the books. Writes an Excel workbook (Overview, Bank accounts, Payees,
-Transactions, Invoices) for the user to look through, and returns a short `markdown`
-summary with its link, so every start looks the same.
+Read-only on the books. Writes one CSV of every bank transaction and invoice for the
+local browser review table (`open_table`), and returns a short `markdown` summary, so
+every start looks the same.
 """
 
 import sqlite3
@@ -73,53 +73,58 @@ def invoice_rows(db, start, end):
         (start, end, start, end)).fetchall()
 
 
-def workbook(db, o, output):
-    from openpyxl import Workbook
-    from scripts.ledger import proposal_store
-    from scripts.reports import workbook_style as style
+COLUMNS = ["type", "date", "who", "description", "money_out_cents", "money_in_cents", "gst_cents",
+           "account", "status", "issues", "source"]
+ISSUES = {"Not classified": "Not sorted yet", "Proposed": "Waiting for your OK"}
 
-    start, end = o["period"]["start"], o["period"]["end"]
-    book = Workbook()
-    book.remove(book.active)
-    accounts = book.create_sheet("Bank accounts")
-    accounts.append(["Bank account", "Transactions", "From", "To", "Money in", "Money out"])
-    for a in o["bank_accounts"]:
-        accounts.append([proposal_store.cell(a["account"]), a["transactions"], a["first_date"], a["last_date"],
-                         a["money_in_cents"] / 100, a["money_out_cents"] / 100])
-    style.as_table(accounts, "BankAccounts", money=("Money in", "Money out"), widths={
-        "Bank account": 36, "Transactions": 13, "From": 12, "To": 12, "Money in": 15, "Money out": 15})
-    proposal_store.transaction_sheets(book, proposal_store.transaction_rows(db, start, end), "Payees")
-    invoices = book.create_sheet("Invoices")
-    invoices.append(["ID", "Date", "Supplier or customer", "Number", "Type", "Total", "GST", "Status", "File"])
-    for iid, day, who, number, role, total, gst, review, excluded, path in invoice_rows(db, start, end):
-        status = "Excluded" if excluded else ("Checked" if review == "verified" else "Needs check")
-        invoices.append([iid, day or "no date", proposal_store.cell(who), proposal_store.cell(number),
-                         "Sale" if role == "sale" else "Purchase", (total or 0) / 100,
-                         None if gst is None else gst / 100, status, proposal_store.cell(path or "")])
-    style.as_table(invoices, "Invoices", money=("Total", "GST"), widths={
-        "ID": 7, "Date": 12, "Supplier or customer": 32, "Number": 16, "Type": 10, "Total": 13,
-        "GST": 11, "Status": 13, "File": 50})
-    b, t, inv = o["business"], o["transactions"], o["invoices"]
-    style.overview(book, proposal_store.cell(f"{b['name']}: data for the BAS"), f"{start} to {end}", [
-        ("GST basis", b["gst_basis"] if b["gst_registered"] is not False else "not registered", False),
-        ("Bank accounts", len(o["bank_accounts"]), False),
-        ("Transactions", t["total"], False), ("Classified", t["done"], False),
-        ("Proposed", t["waiting_for_ok"], False), ("Not classified", t["to_sort"], False),
-        ("Sales invoices", inv["sale"]["count"], False), ("Sales total", inv["sale"]["total_cents"] / 100, True),
-        ("GST on sales", inv["sale"]["gst_cents"] / 100, True),
-        ("Purchase invoices", inv["purchase"]["count"], False),
-        ("GST on purchases", inv["purchase"]["gst_cents"] / 100, True),
-        ("Invoices needing a check", o["invoices_needing_review"], False),
-        ("Wages saved", "yes" if o["wages_saved"] else "no", False),
-        ("Files not imported", o["files_not_imported"]["bankstatements"] + o["files_not_imported"]["invoices"], False)])
+
+def cents(dollars):
+    return "" if dollars in (None, "") else str(round(float(dollars) * 100))
+
+
+def plain(value):
+    # transaction_rows escapes text for Excel; the browser table shows text as typed.
+    return str(value or "").removeprefix("'")
+
+
+def table_rows(db, start, end):
+    """One row per bank transaction and invoice; `issues` groups what still needs the user."""
+    from scripts.ledger import proposal_store
+
+    rows = []
+    for _tid, day, account, text, out, into, _purpose, category, _rate, gst, _why, status in \
+            proposal_store.transaction_rows(db, start, end):
+        status = plain(status)
+        rows.append({"type": "Bank", "date": plain(day), "who": plain(account), "description": plain(text),
+                     "money_out_cents": cents(out), "money_in_cents": cents(into), "gst_cents": cents(gst),
+                     "account": plain(category), "status": status, "issues": ISSUES.get(status, ""),
+                     "source": ""})
+    for _iid, day, who, number, role, total, gst, review, excluded, path in invoice_rows(db, start, end):
+        status = "Not for this BAS" if excluded else ("Checked" if review == "verified" else "Needs check")
+        total = str(total or 0)
+        rows.append({"type": "Sales invoice" if role == "sale" else "Purchase invoice", "date": day or "",
+                     "who": who, "description": number,
+                     "money_out_cents": "" if role == "sale" else total,
+                     "money_in_cents": total if role == "sale" else "",
+                     "gst_cents": "" if gst is None else str(gst), "account": "", "status": status,
+                     "issues": "Invoice needs a check" if status == "Needs check" else "",
+                     "source": path or ""})
+    return rows
+
+
+def write_table(db, o, output):
+    import csv
+
     output.parent.mkdir(parents=True, exist_ok=True)
-    book.save(output)
+    with output.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=COLUMNS)
+        writer.writeheader()
+        writer.writerows(table_rows(db, o["period"]["start"], o["period"]["end"]))
 
 
 def markdown(o):
     b, period, t, inv, files = o["business"], o["period"], o["transactions"], o["invoices"], o["files_not_imported"]
     gst = "not GST registered" if b["gst_registered"] is False else f"GST {b['gst_basis']} basis"
-    path = o["workbook"].replace(" ", "%20")
     return "\n".join([
         f"### What I have for {period['start']} to {period['end']}",
         f"**{b['name']}** ({b['entity_type'].replace('_', ' ')}, {gst})", "",
@@ -130,14 +135,15 @@ def markdown(o):
         f"{o['invoices_needing_review']} need a check.",
         f"- Wages and tax withheld: {'saved' if o['wages_saved'] else 'not saved yet'}. "
         f"Files not imported: {files['bankstatements'] + files['invoices']}.", "",
-        f"[Open the data in Excel]({path})"])
+        "Every transaction and invoice is open in your browser: search, sort, and click a card to see "
+        "what still needs you."])
 
 
 def overview_for(path, start, end, connect, output=None):
     from scripts.ledger import product_store
 
     output = Path(output) if output else (product_store.root_for(path) / "output" / date.today().isoformat()
-                                          / "reports" / f"Data for BAS {start} to {end}.xlsx")
+                                          / "reports" / f"Data for BAS {start} to {end}.csv")
     with closing(connect(path)) as db:
         db.row_factory = sqlite3.Row
         result = overview(db, start, end)
@@ -149,7 +155,10 @@ def overview_for(path, start, end, connect, output=None):
                 "imported yet. Import them now without asking (extract-bankstatements, then extract-invoices: "
                 "reading only, no classifying or GST decisions), then run data-overview again and show that."),
                 "files_not_imported": waiting}
-        workbook(db, result, output)
-    result["workbook"] = str(output)
+        write_table(db, result, output)
+    result["table_csv"] = str(output)
+    result["open_table"] = (
+        f'accounting_store.py --db "{Path(path).resolve()}" review-table --csv "{output.resolve()}" '
+        f'--title "Data for BAS {start} to {end}" --start {start} --end {end}')
     result["markdown"] = markdown(result)
     return result

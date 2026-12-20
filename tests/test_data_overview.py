@@ -26,12 +26,15 @@ class DataOverviewTests(unittest.TestCase):
                 "business_id": "acme", "legal_name": "Acme Pty Ltd", "entity_type": "company",
                 "gst_registered": True, "gst_basis": "cash"}))
             result = run(db, "data-overview", "--start", "2026-07-01", "--end", "2026-09-30")
-            self.assertTrue(Path(result["workbook"]).is_file())
-            self.assertTrue(Path(result["workbook"]).resolve().is_relative_to(Path(folder).resolve()))
+            table = Path(result["table_csv"])
+            self.assertTrue(table.is_file())
+            self.assertTrue(table.resolve().is_relative_to((Path(folder) / "output").resolve()))
+            self.assertTrue(table.read_text().startswith("type,date,who,"))
+            self.assertIn("review-table --csv", result["open_table"])
         self.assertEqual(result["transactions"], {"total": 0, "done": 0, "waiting_for_ok": 0, "to_sort": 0})
         self.assertEqual(result["invoices"]["sale"]["count"], 0)
         self.assertIn("Acme Pty Ltd", result["markdown"])
-        self.assertIn("Open the data in Excel", result["markdown"])
+        self.assertIn("open in your browser", result["markdown"])
 
     def test_files_waiting_means_import_first_no_workbook(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -44,5 +47,5 @@ class DataOverviewTests(unittest.TestCase):
             (Path(folder) / "bankstatements" / "july.csv").write_text("Date,Amount\n")
             result = run(db, "data-overview", "--start", "2026-07-01", "--end", "2026-09-30")
             self.assertIn("import_first", result)
-            self.assertNotIn("workbook", result)
+            self.assertNotIn("table_csv", result)
             self.assertEqual(result["files_not_imported"]["bankstatements"], 1)
