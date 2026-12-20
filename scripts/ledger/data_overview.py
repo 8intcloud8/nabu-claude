@@ -141,6 +141,14 @@ def overview_for(path, start, end, connect, output=None):
     with closing(connect(path)) as db:
         db.row_factory = sqlite3.Row
         result = overview(db, start, end)
+        waiting = result["files_not_imported"]
+        if waiting["bankstatements"] or waiting["invoices"]:
+            # An overview of half-empty books only confuses: read the files first.
+            return {"import_first": (
+                f"{waiting['bankstatements']} bank statement and {waiting['invoices']} invoice files are not "
+                "imported yet. Import them now without asking (extract-bankstatements, then extract-invoices: "
+                "reading only, no classifying or GST decisions), then run data-overview again and show that."),
+                "files_not_imported": waiting}
         workbook(db, result, output)
     result["workbook"] = str(output)
     result["markdown"] = markdown(result)

@@ -12,7 +12,7 @@ description: "How to do BAS/tax return: gives the step-by-step guide. Use it, an
 
 ## First-time setup
 
-Open **Codex Desktop** with the Nabu plugin installed. Start a chat and type `Set up my accounting`. Follow the prompts to choose a folder and enter your business details. Once Nabu confirms the folder is ready, use that same folder for BAS and tax return work. [Install Nabu](https://github.com/8intcloud8/ai-accounting#install-in-codex-desktop-on-windows-or-macos)
+Open **Claude Desktop** with the Nabu plugin installed, go to the **Code** tab in your accounting folder and type `Set up my accounting`. Follow the prompts to choose a folder and enter your business details. Once Nabu confirms the folder is ready, use that same folder for BAS and tax return work. [Install Nabu](https://github.com/8intcloud8/nabu-claude#install-in-claude-desktop)
 
 ## BAS guide
 

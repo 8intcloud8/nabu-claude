@@ -32,3 +32,17 @@ class DataOverviewTests(unittest.TestCase):
         self.assertEqual(result["invoices"]["sale"]["count"], 0)
         self.assertIn("Acme Pty Ltd", result["markdown"])
         self.assertIn("Open the data in Excel", result["markdown"])
+
+    def test_files_waiting_means_import_first_no_workbook(self):
+        with tempfile.TemporaryDirectory() as folder:
+            db = Path(folder) / "db" / "accounting.db"
+            db.parent.mkdir()
+            run(db, "setup-accounting", "--request", "-", stdin=json.dumps({
+                "business_id": "acme", "legal_name": "Acme Pty Ltd", "entity_type": "company",
+                "gst_registered": True, "gst_basis": "cash"}))
+            (Path(folder) / "bankstatements").mkdir(exist_ok=True)
+            (Path(folder) / "bankstatements" / "july.csv").write_text("Date,Amount\n")
+            result = run(db, "data-overview", "--start", "2026-07-01", "--end", "2026-09-30")
+            self.assertIn("import_first", result)
+            self.assertNotIn("workbook", result)
+            self.assertEqual(result["files_not_imported"]["bankstatements"], 1)
