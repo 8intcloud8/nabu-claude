@@ -1,0 +1,32 @@
+"""data-overview: what the books hold for a period, before any work starts."""
+
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+STORE = ROOT / "scripts" / "ledger" / "accounting_store.py"
+
+
+def run(db, *args, stdin=None):
+    out = subprocess.run([sys.executable, str(STORE), "--db", str(db), *args], input=stdin,
+                         capture_output=True, text=True, check=True)
+    return json.loads(out.stdout)
+
+
+class DataOverviewTests(unittest.TestCase):
+    def test_new_workspace_shows_empty_books(self):
+        with tempfile.TemporaryDirectory() as folder:
+            db = Path(folder) / "db" / "accounting.db"
+            db.parent.mkdir()
+            run(db, "setup-accounting", "--request", "-", stdin=json.dumps({
+                "business_id": "acme", "legal_name": "Acme Pty Ltd", "entity_type": "company",
+                "gst_registered": True, "gst_basis": "cash"}))
+            result = run(db, "data-overview", "--start", "2026-07-01", "--end", "2026-09-30")
+        self.assertEqual(result["transactions"], {"total": 0, "done": 0, "waiting_for_ok": 0, "to_sort": 0})
+        self.assertEqual(result["invoices"]["sale"]["count"], 0)
+        self.assertIn("Acme Pty Ltd", result["markdown"])
+        self.assertIn("❌ none for this period", result["markdown"])

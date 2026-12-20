@@ -1754,7 +1754,8 @@ def add_commands(sub):
     cmd.add_argument("--workbook", type=Path, required=True)
     for name in ("workflow-status", "prepare-bas", "tax-report", "bas-applicability", "proposals",
                  "proposal-groups", "export-proposals", "export-transactions", "suggest-purpose",
-                 "apply-bank-rules", "xero-push-plan", "depreciation-schedule", "gst-reconciliation"):
+                 "apply-bank-rules", "xero-push-plan", "depreciation-schedule", "gst-reconciliation",
+                 "data-overview"):
         cmd = sub.add_parser(name)
         cmd.add_argument("--start", required=True)
         cmd.add_argument("--end", required=True)
@@ -1799,6 +1800,7 @@ COMMANDS = {
     "save-fixed-asset",
     "depreciation-schedule",
     "gst-reconciliation",
+    "data-overview",
     "link-supplier-payments",
     "review-transaction-purpose",
     "suggest-purpose",
@@ -1857,6 +1859,10 @@ def dispatch(args, connect):
         )
     if args.command == "save-bas-registrations":
         return save_registrations(args.db, read_request(args.request), connect, audit)
+    if args.command == "data-overview":
+        from scripts.ledger import data_overview
+
+        return data_overview.overview_for(args.db, *period(args.start, args.end), connect)
     if args.command == "gst-reconciliation":
         from scripts.reports import gst_reconciliation
 
