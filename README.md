@@ -1,6 +1,6 @@
 # Nabu
 
-Bookkeeping, BAS and tax return preparation for Australian small businesses and sole traders, done by chatting with Codex.
+Bookkeeping, BAS and tax return preparation for Australian small businesses and sole traders, done by chatting with Claude.
 
 - Your files stay on your computer.
 - It never lodges anything. You or your accountant check it and lodge.
@@ -9,83 +9,41 @@ Bookkeeping, BAS and tax return preparation for Australian small businesses and 
 **Covers:** Simpler BAS GST (G1, 1A, 1B), PAYG withholding (W1–W5), PAYG instalments, bank reconciliation, Profit and Loss, Balance Sheet, and annual tax workpapers.
 **Doesn't cover:** FBT, fuel tax credits, WET and LCT. If these apply, it flags the BAS as not ready.
 
-**You need:** a ChatGPT plan that includes Codex. Long BAS runs can hit Codex usage limits; if that happens, continue when the limit resets.
+**You need:** a Claude plan with Claude Code, and the Claude Desktop app on Windows or macOS. Nabu runs in the **Code** tab (not in plain chats, Projects or Cowork).
 
-## Install in Codex Desktop on Windows or macOS
+## Install in Claude Desktop
 
-Use the Codex Desktop app for Nabu. The web ChatGPT chat runs separately from this local plugin.
+**1. Get Claude Desktop.** Download it from [claude.ai/download](https://claude.ai/download), open it and sign in.
 
-**1. Get Codex.** Download it from [openai.com/codex](https://openai.com/codex/), open it and sign in.
-
-**2. Install the programs it needs.** The installer checks for Python 3.11+ and Node.js 22.12+ and installs either one if needed.
-
-- **Mac:** press `⌘` + `Space`, type **Terminal**, press `Return`, paste this and press `Return`:
-
-  ```sh
-  curl -fsSL https://raw.githubusercontent.com/8intcloud8/ai-accounting/main/scripts/install/install.sh | sh
-  ```
-
-  If it asks for a password, it's the one you log in to your Mac with. If a window asks to install **developer tools**, click **Install**, then paste the line again.
-
-- **Windows:** press the **Windows** key, type **PowerShell**, press `Enter`, paste this and press `Enter`:
-
-  ```powershell
-  irm https://raw.githubusercontent.com/8intcloud8/ai-accounting/main/scripts/install/install.ps1 | iex
-  ```
-
-  Click **Yes** if Windows asks for permission.
-
-**Visualize (recommended):** in Codex open **Plugins** and install **Visualize**. It shows tables, charts, the invoice checklist and the step-by-step BAS diagram right in the chat. Without it you still get plain tables.
-
-**Finding invoices in Gmail (optional):** in **Plugins**, install **Gmail** and sign in.
-
-**Connecting Xero (optional):** Choose **Connect Xero** under the **Nabu** plugin, or type **Set up my local Xero connection using Nabu**. The ChatGPT Xero connector has its own sign-in. Codex guides the one-time Xero app setup, opens the consent page, provides a clickable link if the browser stays closed, and checks the connection. You provide the Client ID once, then choose your organisation and click **Allow access**.
-
-<details>
-<summary>Rather install the programs yourself?</summary>
-
-Python:
+**2. Install Python 3.11 or newer.**
 
 1. Go to [python.org/downloads](https://www.python.org/downloads/) and click the big yellow **Download Python** button.
 2. Open the downloaded file (in your **Downloads** folder).
 3. **Mac:** click **Continue**, **Agree** and **Install** until it's finished. If it asks for a password, it's the one you log in to your Mac with.
    **Windows:** on the first screen, **tick "Add python.exe to PATH"** at the bottom, then click **Install Now** and wait for **Close**.
 
-Node.js 22.12 or newer:
+Connecting Xero also needs [Node.js](https://nodejs.org/) 22.12 or newer (download the **LTS** version and click through).
 
-1. Go to [nodejs.org](https://nodejs.org/) and download the **LTS** version.
-2. Open the downloaded file and click through (Mac: **Continue**, **Agree**, **Install**; Windows: **Next** until **Finish**).
-
-</details>
-
-**3. Restart Codex and add the plugin.** Quit Codex completely so it sees the new programs. Open it again, go to **Plugins → Add marketplace**, paste this link and click **Install** on **Nabu**:
+**3. Add the plugin.** Open the **Code** tab, choose your accounting folder (or a new empty folder), and type these two lines, one at a time:
 
 ```
-https://github.com/8intcloud8/ai-accounting.git
+/plugin marketplace add 8intcloud8/nabu-claude
+/plugin install nabu@nabu
 ```
 
-It updates itself when Codex starts. Command line users can instead run `codex plugin marketplace add 8intcloud8/ai-accounting` and `codex plugin add nabu@nabu`.
+Command line users can run the same as `claude plugin marketplace add 8intcloud8/nabu-claude` and `claude plugin install nabu@nabu`.
 
-**Upgrading from AI Accounting?** Add the marketplace from the same repository and install Nabu. Remove the previous AI Accounting plugin in Codex after Nabu is installed. Open your existing business folder to resume.
-
-**4. Start.** Open a new chat and type:
+**4. Restart and start.** Quit Claude Desktop completely (Mac: `⌘` + `Q`; Windows: right-click the tray icon and **Quit**), open it again, open the **Code** tab in your accounting folder and type:
 
 > **Set up my accounting**
 
-That's it. Codex asks a few questions and installs anything else it needs (it asks you first).
+Claude asks a few questions and sets up the folder.
 
 **New to BAS or tax returns?** Ask about the process, for example **What is the process to do the BAS?** or **How do I do my tax return?** It shows a step-by-step guide: what to type, what to upload, who does each step and when it's due. It works even after setup.
 
-<details>
-<summary>Is the install line safe?</summary>
+**Finding invoices in Gmail (optional):** in Claude, open **Settings → Connectors**, connect **Gmail** and sign in.
 
-- **You can read it first.** Open the link in the line ([Mac](https://raw.githubusercontent.com/8intcloud8/ai-accounting/main/scripts/install/install.sh), [Windows](https://raw.githubusercontent.com/8intcloud8/ai-accounting/main/scripts/install/install.ps1)) in your browser to see exactly what it does.
-- **It only installs what's missing.** It keeps compatible versions of Python and Node.js already installed.
-- **Programs come from their official makers.** Python from python.org and Node.js from nodejs.org. On a Mac each download must match the official checksum and be signed by its maker, or it isn't installed. On Windows, Windows' own installer (winget) checks each one.
-- **It never sees your password.** Your Mac or Windows asks for it in its usual way.
-- **Your accounting files stay on your computer.** Gmail and Xero use their own sign-in pages; it never asks for those passwords.
-
-</details>
+**Connecting Xero (optional):** type **Set up my local Xero connection using Nabu**. Claude guides the one-time Xero app setup, opens the consent page and checks the connection. You provide the Client ID once, then choose your organisation and click **Allow access**. Xero uses its own sign-in page; Nabu never asks for that password.
 
 ## Use it
 
@@ -118,7 +76,7 @@ Setup creates an accounting folder you choose:
 
 ## Included skills
 
-Codex can choose a skill from your request. To name one directly, say **Use Nabu’s Extract Bank Statements skill to extract my bank statements**. Each Nabu skill names itself in chat when it starts. You can use the same wording with any skill listed below.
+Claude can choose a skill from your request. To name one directly, say **Use Nabu’s Extract Bank Statements skill to extract my bank statements**. Each Nabu skill names itself in chat when it starts. You can use the same wording with any skill listed below.
 
 | Skill | What it does |
 | --- | --- |
@@ -141,16 +99,15 @@ Codex can choose a skill from your request. To name one directly, say **Use Nabu
 
 ## Update
 
-Nothing to do: it updates itself when Codex starts. To get a new version right away, quit Codex completely and open it again.
+In the **Code** tab type `/plugin`, open **Marketplaces**, update **nabu**, then quit Claude Desktop completely and open it again. Command line: `claude plugin marketplace update nabu` then `claude plugin update nabu@nabu`.
 
 ## Problems?
 
-- **Codex doesn't know about accounting:** restart Codex completely and start a new chat.
+- **Claude doesn't know about accounting:** make sure you're in the **Code** tab, not a plain chat. Quit Claude Desktop completely, open it again and start a new session.
 - **Skills show up twice:** an older version is still installed. Type **Set up my accounting** and say yes when it offers to remove it.
-- **"Python was not found" or "too old":** paste the install line again (step 2), then quit Codex completely and open it again.
-- **"failed to run git clone … program not found" (Windows):** This Codex installation needs Git to add the marketplace from GitHub. Install [Git for Windows](https://git-scm.com/download/win), quit Codex completely, then reopen it and retry step 3.
-- **Codex can't search Gmail:** open **Plugins** in Codex, install **Gmail**, and sign in.
-- **Invoice checklist missing:** say **the checklist didn't appear** in the same chat. Codex can recover the existing search and offer text selection. Once saved, the reply gives the verified folder link.
-- **Anything else:** ask Codex in the chat, or [open an issue](https://github.com/8intcloud8/ai-accounting/issues). Never post your bank statements, invoices or tax details there.
+- **"Python was not found" or "too old":** install Python again (step 2; on Windows tick **Add python.exe to PATH**), then quit Claude Desktop completely and open it again.
+- **"failed to run git clone" when adding the plugin (Windows):** install [Git for Windows](https://git-scm.com/download/win), quit Claude Desktop completely, then reopen it and retry step 3.
+- **Claude can't search Gmail:** open **Settings → Connectors** in Claude, connect **Gmail**, and sign in.
+- **Anything else:** ask Claude in the chat, or [open an issue](https://github.com/8intcloud8/nabu-claude/issues). Never post your bank statements, invoices or tax details there.
 
 Developers: see [DEVELOPERS.md](DEVELOPERS.md).
