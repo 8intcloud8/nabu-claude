@@ -5,6 +5,7 @@ local browser review table (`open_table`), and returns a short `markdown` summar
 every start looks the same.
 """
 
+import shlex
 import sqlite3
 from contextlib import closing
 from datetime import date
@@ -83,8 +84,10 @@ def cents(dollars):
 
 
 def plain(value):
-    # transaction_rows escapes text for Excel; the browser table shows text as typed.
-    return str(value or "").removeprefix("'")
+    # Text comes from bank files and invoices: keep it formula-safe in case the CSV is opened in Excel.
+    from scripts.ledger import proposal_store
+
+    return proposal_store.cell(str(value or ""))
 
 
 def table_rows(db, start, end):
@@ -103,12 +106,12 @@ def table_rows(db, start, end):
         status = "Not for this BAS" if excluded else ("Checked" if review == "verified" else "Needs check")
         total = str(total or 0)
         rows.append({"type": "Sales invoice" if role == "sale" else "Purchase invoice", "date": day or "",
-                     "who": who, "description": number,
+                     "who": plain(who), "description": plain(number),
                      "money_out_cents": "" if role == "sale" else total,
                      "money_in_cents": total if role == "sale" else "",
                      "gst_cents": "" if gst is None else str(gst), "account": "", "status": status,
                      "issues": "Invoice needs a check" if status == "Needs check" else "",
-                     "source": path or ""})
+                     "source": plain(path)})
     return rows
 
 
@@ -157,8 +160,9 @@ def overview_for(path, start, end, connect, output=None):
                 "files_not_imported": waiting}
         write_table(db, result, output)
     result["table_csv"] = str(output)
-    result["open_table"] = (
-        f'accounting_store.py --db "{Path(path).resolve()}" review-table --csv "{output.resolve()}" '
-        f'--title "Data for BAS {start} to {end}" --start {start} --end {end}')
+    result["open_table"] = shlex.join([
+        "python3", str(Path(__file__).resolve().parent / "accounting_store.py"), "--db", str(Path(path).resolve()),
+        "review-table", "--csv", str(output.resolve()), "--title", f"Data for BAS {start} to {end}",
+        "--start", start, "--end", end])
     result["markdown"] = markdown(result)
     return result

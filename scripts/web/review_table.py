@@ -57,6 +57,8 @@ def load_table(csv_path, workspace, title=None):
         display = {}
         for column, value in row.items():
             shown = value or "Unknown"
+            if len(value) > 1 and value[0] == "'" and value[1] in "=+-@\t\r":
+                shown = value[1:]  # undo the Excel formula guard for display only
             if value and column.endswith("_cents"):
                 if (
                     not re.fullmatch(r"-?[0-9]{1,19}", value)
