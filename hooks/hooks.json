@@ -1,0 +1,27 @@
+{
+  "description": "Nabu: every reply in an accounting workspace opens with the BAS progress line",
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/agent/progress_hook.py\" prompt",
+            "timeout": 20
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/agent/progress_hook.py\" stop",
+            "timeout": 20
+          }
+        ]
+      }
+    ]
+  }
+}
