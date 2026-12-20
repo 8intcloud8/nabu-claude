@@ -84,7 +84,7 @@ def workbook(db, o, output):
     accounts = book.create_sheet("Bank accounts")
     accounts.append(["Bank account", "Transactions", "From", "To", "Money in", "Money out"])
     for a in o["bank_accounts"]:
-        accounts.append([a["account"], a["transactions"], a["first_date"], a["last_date"],
+        accounts.append([proposal_store.cell(a["account"]), a["transactions"], a["first_date"], a["last_date"],
                          a["money_in_cents"] / 100, a["money_out_cents"] / 100])
     style.as_table(accounts, "BankAccounts", money=("Money in", "Money out"), widths={
         "Bank account": 36, "Transactions": 13, "From": 12, "To": 12, "Money in": 15, "Money out": 15})
@@ -95,12 +95,12 @@ def workbook(db, o, output):
         status = "Excluded" if excluded else ("Checked" if review == "verified" else "Needs check")
         invoices.append([iid, day or "no date", proposal_store.cell(who), proposal_store.cell(number),
                          "Sale" if role == "sale" else "Purchase", (total or 0) / 100,
-                         None if gst is None else gst / 100, status, path or ""])
+                         None if gst is None else gst / 100, status, proposal_store.cell(path or "")])
     style.as_table(invoices, "Invoices", money=("Total", "GST"), widths={
         "ID": 7, "Date": 12, "Supplier or customer": 32, "Number": 16, "Type": 10, "Total": 13,
         "GST": 11, "Status": 13, "File": 50})
     b, t, inv = o["business"], o["transactions"], o["invoices"]
-    style.overview(book, f"{b['name']}: data for the BAS", f"{start} to {end}", [
+    style.overview(book, proposal_store.cell(f"{b['name']}: data for the BAS"), f"{start} to {end}", [
         ("GST basis", b["gst_basis"] if b["gst_registered"] is not False else "not registered", False),
         ("Bank accounts", len(o["bank_accounts"]), False),
         ("Transactions", t["total"], False), ("Classified", t["done"], False),
