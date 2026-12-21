@@ -160,17 +160,32 @@ def known_workspaces():
     result = []
     for root in dict.fromkeys(roots):
         db = Path(root) / "db" / "accounting.db"
-        result.append({"workspace": root, "db": str(db), "exists": db.exists()})
+        if db.exists():  # deleted or moved folders are not offered
+            result.append({"workspace": root, "db": str(db), "exists": True})
     return {"workspaces": result,
             "next": "Ask the user which workspace to use for this chat, then pass --db <workspace>/db/accounting.db on every command"}
 
 
+def is_temporary(root):
+    """Folders in the system temp area (tests, scratch work) are never saved as workspaces."""
+    import tempfile
+
+    path = Path(root).resolve()
+    temps = {Path(tempfile.gettempdir()).resolve(), Path("/tmp").resolve(), Path("/private/var/folders")}
+    return any(path == t or t in path.parents for t in temps)
+
+
 def register_workspace(root):
     registry = registry_path()
+    # A temporary folder never joins the real list; a list kept in the temp area (tests) takes anything.
+    if is_temporary(root) and not is_temporary(registry.parent):
+        return
     data = json.loads(registry.read_text(encoding="utf-8")) if registry.exists() else {"workspaces": []}
     root = str(Path(root).resolve())
-    if root not in data["workspaces"]:
-        data["workspaces"].append(root)
+    # Drop folders that no longer hold books, so the list stays short.
+    kept = [w for w in data["workspaces"] if (Path(w) / "db" / "accounting.db").exists()]
+    if root not in kept or kept != data["workspaces"]:
+        data["workspaces"] = kept + ([] if root in kept else [root])
         registry.parent.mkdir(parents=True, exist_ok=True)
         temp = registry.with_suffix(".tmp")
         temp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
