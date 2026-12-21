@@ -24,6 +24,22 @@ class CheckEnvironmentTests(unittest.TestCase):
         patcher = mock.patch.dict(os.environ, {"CODEX_HOME": self.home.name})
         patcher.start()
         self.addCleanup(patcher.stop)
+        for name in ("CLAUDECODE", "CLAUDE_PLUGIN_ROOT"):  # tests run under Codex rules unless they say so
+            os.environ.pop(name, None)
+
+    def test_claude_skips_the_codex_only_checks(self):
+        with mock.patch.dict(os.environ, {"CLAUDECODE": "1"}), \
+                mock.patch.object(check, "has_package", return_value=True), \
+                mock.patch.object(check, "find_node", return_value="/usr/local/bin/node"), \
+                mock.patch.object(check, "WINDOWS", True), \
+                mock.patch.object(check, "old_plugins", return_value=["prepare-bas"]) as old, \
+                mock.patch.object(check, "windows_launcher") as launcher:
+            result = check.status()
+        self.assertTrue(result["ready"])
+        self.assertEqual(result["messages"], [])
+        self.assertEqual(result["old_plugins"], [])
+        old.assert_not_called()
+        launcher.assert_not_called()
 
     def test_script_parses_on_old_python_so_it_can_report_instead_of_crash(self):
         ast.parse(SOURCE.read_text(), feature_version=(3, 8))

@@ -152,7 +152,14 @@ def find_node():
     return versions[-1] if versions else None
 
 
+def in_claude():
+    """True when Claude runs this command: the Codex-only checks (old Codex plugins, the
+    Windows Codex server setting) do not apply there."""
+    return bool(os.environ.get("CLAUDECODE") or os.environ.get("CLAUDE_PLUGIN_ROOT"))
+
+
 def status():
+    codex = not in_claude()
     python_ok = sys.version_info[:2] >= MIN_PYTHON
     missing = [name for name in sorted(PACKAGES) if not has_package(name)] if python_ok else sorted(PACKAGES)
     node = find_node()
@@ -167,11 +174,11 @@ def status():
         )
     if not node:
         messages.append(NODE_HELP)
-    old = old_plugins()
+    old = old_plugins() if codex else []
     if old:
         messages.append(OLD_HELP)
     servers_ok = True
-    if WINDOWS and python_ok:
+    if codex and WINDOWS and python_ok:
         windows_mcp = windows_launcher()
         servers_ok = windows_mcp.status()
         if not servers_ok:
