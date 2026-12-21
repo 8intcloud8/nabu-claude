@@ -61,6 +61,7 @@ input[type=search]{flex:1;min-width:160px;font:inherit;padding:6px 10px;border-r
 .tablewrap{max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:12px}
 table{width:100%;border-collapse:collapse;font-size:12.5px}
 th{position:sticky;top:0;background:var(--side);text-align:left;font-weight:700;color:var(--muted);padding:7px 8px;border-bottom:1px solid var(--line)}
+#rows td:first-child{white-space:nowrap}th.num{text-align:right}tfoot td{position:sticky;bottom:0;background:var(--side);font-weight:700;border-top:1px solid var(--line)}
 td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
 td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 tr:hover td{background:var(--side)}
@@ -79,8 +80,6 @@ select.cat{font:inherit;font-size:12px;max-width:220px;padding:3px 6px;border-ra
 select.cat.pend{color:var(--todo);font-weight:600}
 tr.changed td{background:color-mix(in srgb,var(--todo-soft) 70%,transparent)}
 select.cat:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 55%,transparent);outline-offset:1px}
-.savebar{position:sticky;bottom:0;display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--ink);color:var(--bg)}
-.savebar button.act{border-color:transparent}
 #saveMsg{white-space:pre-line}
 </style></head><body>
 <main>
@@ -88,7 +87,7 @@ select.cat:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 55%,t
     <div><span class="eyebrow" id="biz">BAS</span><h1 id="title">Loading your BAS…</h1></div>
     <div class="row"><span class="chip" id="due"></span><div class="tabs" role="tablist">
       <button role="tab" aria-selected="true" data-tab="overview">Overview</button>
-      <button role="tab" aria-selected="false" data-tab="tx">Transactions</button></div></div>
+      <button role="tab" aria-selected="false" data-tab="tx">GST transactions</button></div></div>
   </div>
   <p id="err" hidden></p>
   <section id="overview" class="pane">
@@ -106,11 +105,8 @@ select.cat:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 55%,t
   </section>
   <section id="tx" class="pane" hidden>
     <div class="filters" id="filters"></div>
-    <div class="tablewrap" style="margin-top:10px"><table><thead><tr><th>Date</th><th>Description</th><th class="num">Amount</th><th>Status</th><th>Category</th><th class="num">GST</th></tr></thead><tbody id="rows"></tbody></table></div>
+    <div class="tablewrap" style="margin-top:10px"><table><thead><tr><th>Date</th><th>Description</th><th>Treatment</th><th>Status</th><th class="num">Gross</th><th class="num">GST</th><th class="num">G1</th><th class="num">1A</th><th class="num">1B</th></tr></thead><tbody id="rows"></tbody><tfoot id="totals"></tfoot></table></div>
     <p class="note" id="txNote"></p>
-    <div class="savebar" id="savebar" hidden><span id="pending"></span>
-      <span class="row"><button class="act" id="undo" type="button">Undo</button><button class="act primary" id="save" type="button">Save</button></span></div>
-    <p class="note" id="saveMsg" aria-live="polite"></p>
   </section>
 </main>
 <script>
@@ -121,7 +117,7 @@ const cents=n=>n==null?'':(n<0?'-$':'$')+Math.abs(n).toLocaleString('en-AU',{min
 const month=d=>new Date(d+'T00:00:00').toLocaleDateString('en-AU',{day:'numeric',month:'short',year:'numeric'});
 const days=d=>Math.round((new Date(d+'T00:00:00')-new Date(new Date().toDateString()))/864e5);
 const ask=q=>q.replace(/^Shall I /,'').replace(/ now\?$|\?$/,'').replace(/^./,c=>c.toUpperCase());
-let args={},data=null,rows=null,accounts=[],edits={},filter='All',search='',last={};
+let args={},data=null,rows=null,filter='All',search='',last={};
 
 // MCP Apps bridge: JSON-RPC over postMessage with the host (Claude).
 let nextId=1;const waiting=new Map();
@@ -144,7 +140,7 @@ function put(id,text){const n=$(id);if(last[id]!==undefined&&last[id]!==text){n.
 
 function draw(d){
   data=d;$('err').hidden=true;
-  if(d.rows){rows=d.rows;accounts=d.accounts||[];if(!$('tx').hidden)drawRows()}
+  if(d.gst_items){rows=d.gst_items;if(!$('tx').hidden)drawRows()}
   put('biz',d.business);put('title',`BAS ${month(d.start)} – ${month(d.end)}`);
   const left=days(d.due);$('due').className='chip'+(left<0?' late':left<=14?' warn':'');
   put('due',left<0?`Overdue ${-left} days`:left===0?'Due today':`Due in ${left} days`);
@@ -166,96 +162,45 @@ function draw(d){
     if(todo.length){const b=node('button','act','Fix');b.type='button';b.onclick=()=>say(`Sort this out for my BAS ${d.start} to ${d.end}: ${x}`);li.append(b)}return li}));
   put('updated','Updated '+new Date(d.read_at).toLocaleTimeString('en-AU',{hour:'numeric',minute:'2-digit'}));
   $('workbook').hidden=!(d.files&&d.files.workbook);
-  rows=null;if(!$('tx').hidden)loadRows();
   resize();
 }
 $('go').onclick=()=>data&&say(data.next.request.replace(/^\$[\w-]+\s+/,'')+(data.next.who==='user'?'':' Keep going until you need me.'));
 $('workbook').onclick=()=>data&&say(`Open my BAS workbook in Excel: ${data.files.workbook}`);
 
 function tab(name){document.querySelectorAll('[role=tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===name));
-  $('overview').hidden=name!=='overview';$('tx').hidden=name!=='tx';if(name==='tx')loadRows();resize()}
+  $('overview').hidden=name!=='overview';$('tx').hidden=name!=='tx';if(name==='tx')drawRows();resize()}
 document.querySelectorAll('[role=tab]').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
-async function loadRows(){if(rows){drawRows();return}
-  $('txNote').textContent='Loading…';
-  try{const r=await rpc('tools/call',{name:'bas_transactions',arguments:args});rows=r.structuredContent.rows;accounts=r.structuredContent.accounts||[];drawRows()}
-  catch(e){$('txNote').textContent='Could not load the transactions: '+e.message}}
-// Status is the transaction's purpose; the category line says where its accounting stands.
-const purpose=r=>r.Purpose||'Not reviewed';
-const FILTERS={'All':()=>true,'Business':r=>purpose(r)==='Business','Personal':r=>purpose(r)==='Personal','Shared':r=>purpose(r)==='Shared',
-  'Not reviewed':r=>!r.Purpose,'Needs a category':r=>r.Status==='Not classified','To approve':r=>r.Status==='Proposed'};
+// The GST lines behind G1, 1A and 1B: Business and Shared lines, counted or pending.
+const text=v=>String(v??'').replace(/^'/,'');
+const dollars=v=>v==null||v===''?'':cents(Number(v));
+const FILTERS={'All':()=>true,'Sales (1A)':r=>r['1A']!=null,'Purchases (1B)':r=>r['1B']!=null,
+  'No invoice yet':r=>r.Status==='No invoice yet','Pending':r=>r.Status==='Pending','No GST':r=>r.Status==='Counted'&&r['1A']==null&&r['1B']==null};
 function drawRows(){
+  if(!rows){$('txNote').textContent='No GST lines in this view. Ask Claude: "Which transactions make up the GST on my BAS?"';resize();return}
   const counts=Object.fromEntries(Object.entries(FILTERS).map(([k,f])=>[k,rows.filter(f).length]));
   if(!FILTERS[filter]||!counts[filter])filter='All';
   const box=$('filters');box.replaceChildren(...Object.keys(FILTERS).filter(k=>k==='All'||counts[k]).map(s=>{
     const b=node('button','act',`${s} ${counts[s]}`);b.type='button';b.setAttribute('aria-pressed',filter===s);b.onclick=()=>{filter=s;drawRows()};return b}));
-  const q=node('input');q.type='search';q.placeholder='Search description or category';q.value=search;
+  const q=node('input');q.type='search';q.placeholder='Search description';q.value=search;
   q.oninput=()=>{search=q.value;drawTable()};box.append(q);
   drawTable();
 }
 function drawTable(){
   const s=search.toLowerCase(),keep=FILTERS[filter];
-  const shown=rows.filter(r=>keep(r)&&(!s||String(r.Description).toLowerCase().includes(s)||String(r.Category).toLowerCase().includes(s)));
-  $('rows').replaceChildren(...shown.slice(0,500).map(r=>{const tr=node('tr');tr.title='Ask Claude about this transaction';
-    const amount=r['Money in']?r['Money in']:-(r['Money out']||0);
-    tr.append(node('td','',r.Date),node('td','',String(r.Description).replace(/^'/,'')),node('td','num',cents(amount)));
-    const st=node('td');st.append(node('span','st p-'+purpose(r).replace(' ','-'),purpose(r)));
-    tr.append(st,categoryCell(r),node('td','num',cents(r['GST $'])));
-    if(edits[r.ID]!==undefined)tr.classList.add('changed');
-    tr.onclick=e=>{if(e.target.closest('select'))return;say(`About transaction #${r.ID} on ${r.Date} (${String(r.Description).replace(/^'/,'')}, ${cents(amount)}): what is it, is it business, personal or shared, and how should it be treated for GST?`);}
+  const shown=rows.filter(r=>keep(r)&&(!s||(text(r.Description)+' '+text(r.Reference)).toLowerCase().includes(s)));
+  $('rows').replaceChildren(...shown.map(r=>{const tr=node('tr');tr.title='Ask Claude about this line';
+    const st=node('td');st.append(node('span','st',r.Status));
+    tr.append(node('td','',r.Date),node('td','',text(r.Description)||text(r.Reference)),node('td','',r.Treatment),st,
+      node('td','num',dollars(r.Gross)),node('td','num',dollars(r.GST)),node('td','num',dollars(r.G1)),node('td','num',dollars(r['1A'])),node('td','num',dollars(r['1B'])));
+    tr.onclick=()=>say(`About the GST line on ${r.Date} (${text(r.Description)||text(r.Reference)}, ${dollars(r.Gross)}, GST ${dollars(r.GST)}, ${r.Status}): why is it treated this way on my BAS?`);
     return tr}));
-  $('txNote').textContent=`${shown.length} shown${shown.length>500?', first 500 listed':''}. Change a category, then Save. Click a row to ask Claude about it.`;
-  drawSavebar();
+  const sum=k=>shown.reduce((t,r)=>t+(Number(r[k])||0),0);
+  const foot=node('tr');foot.append(node('td','',''),node('td','',`Total (${shown.length})`),node('td'),node('td'),node('td'),
+    node('td','num',cents(sum('GST'))),node('td','num',cents(sum('G1'))),node('td','num',cents(sum('1A'))),node('td','num',cents(sum('1B'))));
+  $('totals').replaceChildren(foot);
+  $('txNote').textContent='Counted lines make up G1, 1A and 1B (the BAS shows whole dollars). Personal lines are left out. Click a line to ask Claude about it.';
   resize();
 }
-// Category: a dropdown of the chart. Its first option is where the row stands now.
-const KINDS=[['expense','Expenses'],['income','Income'],['equity','Owner'],['asset','Assets'],['liability','Liabilities']];
-const kindOf=code=>(accounts.find(a=>a.code===code)||{}).kind;
-const nameOf=code=>{const a=accounts.find(a=>a.code===code);return a?`${a.code} ${a.name}`:code};
-function categoryCell(r){
-  const td=node('td');const now=String(r.Category||'').replace(/^'/,'');
-  if(purpose(r)==='Personal')return td;  // personal: no business category
-  if(!accounts.length||(r.Status==='Classified'&&!r.Code&&r.Edit!=='table')){td.textContent=now;return td}
-  const sel=node('select','cat'+(r.Status==='Classified'?'':' pend'));sel.setAttribute('aria-label','Category for '+String(r.Description).replace(/^'/,''));
-  const first=node('option','',r.Status==='Not classified'?'Needs a category':(r.Status==='Proposed'?'To approve: ':'')+now);first.value='';sel.append(first);
-  for(const [kind,label] of KINDS){const g=node('optgroup');g.label=label;
-    for(const a of accounts.filter(a=>a.kind===kind&&a.code!=='090'&&a.code!=='820'))g.append(Object.assign(node('option','',`${a.code} ${a.name}`),{value:a.code}));
-    if(g.children.length)sel.append(g)}
-  sel.value=edits[r.ID]??'';
-  sel.onchange=()=>{if(sel.value&&sel.value!==r.Code)edits[r.ID]=sel.value;else delete edits[r.ID];drawTable()};
-  td.append(sel);return td}
-// Straight from the table: a same-kind swap on a posted row or a proposal. Everything else goes to Claude.
-const direct=r=>r.Edit==='table'&&kindOf(edits[r.ID])===kindOf(r.Code);
-function drawSavebar(){const n=Object.keys(edits).length;$('savebar').hidden=!n;
-  $('pending').textContent=`${n} change${n===1?'':'s'} not saved`;resize()}
-$('undo').onclick=()=>{edits={};$('saveMsg').textContent='';drawTable()};
-$('save').onclick=async()=>{
-  const changed=rows.filter(r=>edits[r.ID]!==undefined);if(!changed.length)return;
-  const now=changed.filter(direct),later=changed.filter(r=>!direct(r));
-  const btn=$('save');btn.disabled=true;btn.textContent='Saving…';const lines=[];let codex=later;
-  try{
-    let r=null;
-    if(now.length){
-      try{r=await rpc('tools/call',{name:'save_transaction_edits',arguments:{...args,changes:now.map(r=>({transaction_id:r.ID,account:edits[r.ID]}))}})}
-      catch{codex=codex.concat(now)}  // The host does not let the view save: Claude makes these changes instead.
-    }
-    if(r){
-      if(r.isError)throw new Error((r.content||[]).map(c=>c.text).join(' ')||'Not saved');
-      const res=r.structuredContent||{saved:[],for_codex:[],errors:[]};
-      if(res.saved.length)lines.push(`Saved ${res.saved.length}.`);
-      const back=new Set(res.for_codex.map(c=>c.transaction_id));codex=codex.concat(now.filter(r=>back.has(r.ID)));
-      for(const e of res.errors)lines.push(`#${e.transaction_id} not saved: ${e.why}`);
-      for(const s of res.saved)delete edits[s.transaction_id];
-    }
-    if(codex.length){
-      const list=codex.map(r=>`#${r.ID} ${r.Date} ${String(r.Description).replace(/^'/,'')} (${cents(r['Money in']||-(r['Money out']||0))}): ${nameOf(edits[r.ID])}`).join('\n');
-      await say(`Change the category of these transactions as I chose in the BAS view, working out the GST treatment for each:\n${list}`);
-      lines.push(`Sent ${codex.length} to Claude: ${codex.length===1?'it needs':'they need'} the GST worked out.`);
-      for(const r of codex)delete edits[r.ID];
-    }
-  }catch(e){lines.push('Not saved: '+e.message)}
-  btn.disabled=false;btn.textContent='Save';$('saveMsg').textContent=lines.join('\n');
-  drawRows();refresh();
-};
 function resize(){notify('ui/notifications/size-changed',{height:Math.ceil(document.documentElement.scrollHeight)})}
 new ResizeObserver(resize).observe(document.body);
 

@@ -24,6 +24,7 @@ from scripts.bas import bas_dashboard  # noqa: E402
 from scripts.agent import next_step  # noqa: E402
 from scripts.ledger import proposal_store  # noqa: E402
 from scripts.ledger import transaction_edits  # noqa: E402
+from scripts.reports import gst_items  # noqa: E402
 
 UI_MIME = "text/html;profile=mcp-app"
 PAGE = Path(__file__).with_name("bas_view.html")
@@ -43,7 +44,7 @@ TOOLS = [
         "name": "show_bas",
         "title": "Show BAS",
         "description": "Show the BAS for a period inline in the chat: amount to pay, G1/1A/1B/W2, "
-                       "transactions by status, what is next and still to do, with buttons. Use it whenever "
+                       "the GST transactions behind them, what is next and still to do, with buttons. Use it whenever "
                        "the user asks to see their BAS, the dashboard, the figures or where they are up to.",
         "inputSchema": {"type": "object", "properties": {"workspace": WORKSPACE_ARG, **PERIOD_ARGS}},
         "annotations": READ_ONLY,
@@ -108,9 +109,10 @@ def show_bas(args):
     data["files"] = {name: str(folder / file) for name, file in
                      (("dashboard", "Dashboard.html"), ("workbook", "BAS workbook.xlsx")) if (folder / file).exists()}
     data["workspace"] = str(db.parent.parent)
-    # Sent with the view itself: Claude does not let a widget call tools, so the
-    # Transactions tab cannot fetch them later.
-    data["rows"], data["accounts"] = transaction_data(db, start, end)
+    # The GST lines behind G1, 1A and 1B, sent with the view itself: Claude does not let
+    # a widget call tools, so its GST transactions tab cannot fetch them later.
+    with closing(bas_dashboard.read_only(db)) as conn:
+        data["gst_items"] = gst_items.as_dicts(gst_items.gst_rows(conn, start, end))
     labels = data["labels"]
     summary = (f"BAS {start} to {end}: amount to pay ${labels['9']:,} (G1 ${labels['G1']:,}, 1A ${labels['1A']:,}, "
                f"1B ${labels['1B']:,}, W2 ${labels.get('W2', 0):,}). Next: {data['next']['question']} "

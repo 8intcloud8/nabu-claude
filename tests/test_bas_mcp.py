@@ -51,9 +51,12 @@ class BasMcpTests(unittest.TestCase):
         rows = self.call("tools/call", {"name": "bas_transactions", "arguments": {
             "workspace": workspace, "start": "2026-07-01", "end": "2026-09-30"}})["result"]["structuredContent"]["rows"]
         self.assertEqual(len(rows), data["transactions"]["total"])
-        # The view gets the rows with show_bas itself: Claude does not let a widget call tools.
-        self.assertEqual(data["rows"], rows)
-        self.assertIsInstance(data["accounts"], list)
+        # The view gets the GST lines with show_bas itself: Claude does not let a widget call tools.
+        items = data["gst_items"]
+        self.assertIsInstance(items, list)
+        counted = [i for i in items if i["Status"] != "Pending"]
+        self.assertEqual(int(sum(i["1A"] or 0 for i in counted)), data["labels"]["1A"])
+        self.assertEqual(int(sum(i["1B"] or 0 for i in counted)), data["labels"]["1B"])
 
     def test_show_bas_replaces_an_old_formula_workbook(self):
         from openpyxl import Workbook, load_workbook
