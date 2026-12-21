@@ -1,7 +1,8 @@
-"""Suggest Business / Personal / Shared for lines on a personal card or account.
+"""Suggest Business / Personal / Shared for every bank line: the first step of classifying.
 
-A personal card mostly pays personal things and sometimes pays for the business. Each
-line is scored from evidence already in the workspace, strongest first:
+A personal card mostly pays personal things and sometimes pays for the business; a business
+account mostly pays business things and sometimes personal ones. Each line is scored from
+evidence already in the workspace, strongest first:
 
 0. remembered rule - the user said so in case memory, e.g. topic supplier.aldi.purpose =
                "Personal" (strong; only user_confirmed facts in force on the line's date)
@@ -10,6 +11,9 @@ line is scored from evidence already in the workspace, strongest first:
 2. history   - how the same payee was decided before, in any period (strong)
 3. business account - the same payee is also paid from a business account (medium)
 4. merchant type    - what kind of merchant it is (medium; Shared means mixed use)
+5. account          - a business-account line is Business and a personal-card line Personal
+                      unless something says otherwise (weak; alone it is still shown as a
+                      medium suggestion to OK, not a question)
 
 Nothing here is saved or posted. The output is for Claude: confident suggestions are
 shown to the user in one batch to OK, and only uncertain payees become questions.
@@ -61,7 +65,8 @@ MERCHANT_TYPES = {
 }
 # Card repayments and transfers are not purchases at all.
 NOT_A_PURCHASE = ("payment thank you", "payment received", "thank you payment", "bpay payment",
-                  "transfer from", "transfer to", "direct credit", "autopay", "repayment")
+                  "transfer from", "transfer to", "direct credit", "autopay", "repayment",
+                  "linked acc", "trns", "internet transfer", "internet banking transfer", "fast transfer")
 STRENGTH = {"strong": 3, "medium": 2, "weak": 1}
 STOP_WORDS = {"pty", "ltd", "limited", "inc", "llc", "the", "and", "com", "www", "au", "sydney",
               "melbourne", "brisbane", "perth", "adelaide", "nsw", "vic", "qld", "card", "purchase"}
@@ -115,9 +120,11 @@ def _history(db, personal, purposes):
             "AND NOT EXISTS(SELECT 1 FROM journals r WHERE r.reverses_id=j.id) "
             "JOIN journal_lines l ON l.journal_id=j.id"):
         code = chart.current(code)
-        if tid in purposes or code in chart.CONTROL_ACCOUNTS or account not in personal:
+        if tid in purposes or code in chart.CONTROL_ACCOUNTS:
             continue
-        add(text, "Personal" if code in chart.OWNER_ACCOUNTS else "Business")
+        # On a business account, the director loan is where personal spending is booked.
+        owner = code in chart.OWNER_ACCOUNTS or (account not in personal and code == chart.LOAN)
+        add(text, "Personal" if owner else "Business")
     return seen
 
 
@@ -202,18 +209,15 @@ def _decided_ids(db):
 
 
 def suggest(path, start, end, connect):
-    """Suggestions for undecided personal-account lines in the period, grouped by payee."""
+    """Suggestions for every undecided bank line in the period, grouped by payee."""
     with closing(connect(path)) as db:
         db.row_factory = sqlite3.Row
         personal = personal_accounts(db)
-        if not personal:
-            return {"personal_accounts": [], "lines": [], "groups": [], "ask": [],
-                    "note": "No personal card or account is recorded as a payment source."}
         purposes = transaction_purpose.reviewed(db)
         history = _history(db, personal, purposes)
         business_payees = {proposal_store.payee(t) for (t,) in db.execute(
             "SELECT description FROM transactions WHERE account_id NOT IN (%s)" % ",".join("?" * len(personal)),
-            tuple(personal))}
+            tuple(personal))} if personal else set()
         invoices = [dict(r) for r in db.execute(
             "SELECT id,supplier,invoice_number,invoice_date,currency,total_cents,kind FROM invoices "
             "WHERE kind<>'credit_note'")]
@@ -222,16 +226,16 @@ def suggest(path, start, end, connect):
         entity = profile["entity_type"] if profile else "company"
         rules = _remembered(path, profile["business_id"]) if profile else []
         lines = []
-        for tx in db.execute(
-                "SELECT * FROM transactions WHERE date BETWEEN ? AND ? AND account_id IN (%s) ORDER BY date,id"
-                % ",".join("?" * len(personal)), (start, end, *personal)):
+        for tx in db.execute("SELECT * FROM transactions WHERE date BETWEEN ? AND ? ORDER BY date,id",
+                             (start, end)):
             if tx["id"] in done:
                 continue
+            on_business = tx["account_id"] not in personal
             text, key = tx["description"], proposal_store.payee(tx["description"])
             low = text.lower()
             if any(p in low for p in NOT_A_PURCHASE):
                 lines.append(_line(tx, key, "Transfer", "high", [{"signal": "not a purchase", "purpose": "Transfer",
-                             "strength": "strong", "detail": "card repayment or transfer"}]))
+                             "strength": "strong", "detail": "card repayment or transfer"}], on_business))
                 continue
             signals = []
             told = _rule(rules, text, tx["date"])
@@ -255,7 +259,7 @@ def suggest(path, start, end, connect):
                 signals.append({"signal": "history", "purpose": purpose,
                                 "strength": "strong" if unanimous else "weak",
                                 "detail": "decided before: " + ", ".join(f"{n} {p}" for p, n in sorted(counts.items()))})
-            if key in business_payees:
+            if key in business_payees and not on_business:
                 signals.append({"signal": "business account", "purpose": "Business", "strength": "medium",
                                 "detail": "same payee is also paid from a business account"})
             kind, word = _merchant_type(text)
@@ -263,10 +267,15 @@ def suggest(path, start, end, connect):
                 signals.append({"signal": "merchant type", "purpose": kind, "strength": "medium",
                                 "detail": f"'{word}' usually means {kind.lower()}"
                                           + (" (mixed use: needs a business-use %)" if kind == "Shared" else "")})
+            default = "Business" if on_business else "Personal"
+            signals.append({"signal": "account", "purpose": default, "strength": "weak",
+                            "detail": f"paid from the {'business' if on_business else 'personal'} account"})
             purpose, confidence = _decide(signals)
+            if purpose == default and confidence == "low":
+                confidence = "medium"  # the account's usual purpose, nothing against it: OK it, don't ask
             if purpose == "Personal" and confidence == "high" and tx["debit_cents"] > REVIEW_ABOVE_CENTS:
                 confidence = "medium"  # large personal-looking charges get a look
-            lines.append(_line(tx, key, purpose, confidence, signals))
+            lines.append(_line(tx, key, purpose, confidence, signals, on_business))
         groups = _groups(lines)
     funding = chart.FUNDS_INTRODUCED if entity == "sole_trader" else chart.LOAN
     return {"personal_accounts": sorted(personal), "lines": lines, "groups": groups,
@@ -276,12 +285,17 @@ def suggest(path, start, end, connect):
                 "Business": f"post the expense and GST (tax invoice needed) with the credit to {funding} "
                             f"{'Owner A Funds Introduced' if funding == chart.FUNDS_INTRODUCED else 'Loan (owed to the director)'}",
                 "Personal": "review-transaction-purpose with outside_bas=true: no expense, no GST",
+                "Personal on the business account": (
+                    f"save a proposal: debit {chart.DRAWINGS if entity == 'sole_trader' else chart.LOAN} "
+                    f"{'Owner A Drawings' if entity == 'sole_trader' else 'Loan (the director owes the company)'}, "
+                    "credit 090, gst {label excluded, zero gross and GST, purpose \"Personal\"}; no ATO source needed"),
                 "Shared": "ask the business-use %, then allocate-running-costs; never assume a %",
                 "Transfer": "card repayment or transfer: not a purchase, no GST"}}
 
 
-def _line(tx, key, purpose, confidence, signals):
+def _line(tx, key, purpose, confidence, signals, on_business=False):
     return {"transaction_id": tx["id"], "date": tx["date"], "description": tx["description"], "payee": key,
+            "account_kind": "business" if on_business else "personal",
             "amount": (tx["debit_cents"] or -tx["credit_cents"]) / 100,
             "suggested": purpose, "confidence": confidence, "signals": signals}
 

@@ -99,7 +99,8 @@ def save(path, payload, connect):
             transaction = journal.get("transaction_id")
             if not isinstance(transaction, int):
                 raise ValueError("Proposal journal must name its bank transaction_id")
-            if not chart.is_own_transfer(journal):  # own-account transfers carry no GST question
+            # Own-account transfers and personal spending booked as owner money carry no GST question.
+            if not (chart.is_own_transfer(journal) or chart.is_private(journal)):
                 gst_source(journal.get("gst"), journal.get("date"))
             if not db.execute("SELECT 1 FROM transactions WHERE id=?", (transaction,)).fetchone():
                 raise ValueError(f"Unknown transaction {transaction}")

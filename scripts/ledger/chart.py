@@ -105,6 +105,16 @@ def is_own_transfer(journal):
     return accounts == {BANK, TRANSFERS} and (journal.get("gst") or {}).get("label") == "excluded"
 
 
+def is_private(journal):
+    """A personal purchase paid from the business account, booked as owner money (drawings,
+    funds introduced or the director loan) with no GST, marked gst.purpose "Personal" so a real
+    loan movement still needs its source: no tax rule to look up."""
+    accounts = {line.get("account") for line in journal.get("lines") or [] if isinstance(line, dict)}
+    gst = journal.get("gst") or {}
+    return (len(accounts) == 2 and BANK in accounts and accounts - {BANK} <= {DRAWINGS, FUNDS_INTRODUCED, LOAN}
+            and gst.get("label") == "excluded" and not gst.get("gst_cents") and gst.get("purpose") == "Personal")
+
+
 def ensure_accounts(db):
     """Add accounts that later chart versions introduced to a workspace already set up."""
     if db.execute("SELECT 1 FROM ledger_accounts LIMIT 1").fetchone():

@@ -68,7 +68,7 @@ class PurposeSignalTests(unittest.TestCase):
         self.assertEqual(self.pick(1)[0], "Personal")
         self.assertEqual(self.pick(3)[0], "Shared")
         self.assertEqual(self.pick(4)[0], "Personal")  # uber eats, not uber
-        self.assertEqual(self.pick(8), ("", "low"))     # no false 'ato' match
+        self.assertEqual(self.pick(8), ("Personal", "medium"))  # no false 'ato' match: the card's default
 
     def test_history_and_business_account(self):
         self.assertEqual(self.pick(7), ("Personal", "high"))
@@ -81,7 +81,7 @@ class PurposeSignalTests(unittest.TestCase):
     def test_questions_are_per_payee_and_only_when_needed(self):
         asked = {g["payee"] for g in self.result["ask"]}
         self.assertIn(self.lines[3]["payee"], asked)      # shared needs a %
-        self.assertIn(self.lines[8]["payee"], asked)      # unknown
+        self.assertNotIn(self.lines[8]["payee"], asked)   # unknown on a personal card: Personal, to OK
         self.assertNotIn(self.lines[2]["payee"], asked)   # invoice proves it
         self.assertEqual(self.result["business_funding_account"], "900")
 
@@ -120,10 +120,12 @@ class PurposeSignalTests(unittest.TestCase):
         self.assertEqual(lines[3]["suggested"], "Shared")
         self.assertNotIn("remembered rule", {s["signal"] for s in lines[4]["signals"]})
 
-    def test_no_personal_source_says_so(self):
+    def test_without_a_personal_source_every_line_is_a_business_account_line(self):
         with closing(connect(self.db)) as c, c:
             c.execute("DELETE FROM payment_sources")
-        self.assertEqual(purpose_signals.suggest(self.db, "2026-07-01", "2026-09-30", connect)["lines"], [])
+        lines = purpose_signals.suggest(self.db, "2026-07-01", "2026-09-30", connect)["lines"]
+        self.assertTrue(lines)
+        self.assertEqual({l["account_kind"] for l in lines}, {"business"})
 
 
 if __name__ == "__main__":
