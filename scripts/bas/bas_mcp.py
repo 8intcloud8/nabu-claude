@@ -6,6 +6,7 @@ The view reads the books read-only. Its buttons send a message to the chat
 (`ui/message`), and it refreshes its numbers through the app-only tools.
 """
 
+import hashlib
 import json
 import os
 import sqlite3
@@ -24,9 +25,11 @@ from scripts.agent import next_step  # noqa: E402
 from scripts.ledger import proposal_store  # noqa: E402
 from scripts.ledger import transaction_edits  # noqa: E402
 
-UI_URI = "ui://bas/dashboard.html"
 UI_MIME = "text/html;profile=mcp-app"
 PAGE = Path(__file__).with_name("bas_view.html")
+# The host caches the page by its address: a new address for each version of the page,
+# so an update is never shown through an old cached copy.
+UI_URI = "ui://bas/dashboard-%s.html" % hashlib.sha256(PAGE.read_bytes()).hexdigest()[:12]
 PROTOCOL = "2025-06-18"
 WORKSPACE_ARG = {"type": "string", "description": "Workspace folder; omit for the one chosen in this chat"}
 PERIOD_ARGS = {

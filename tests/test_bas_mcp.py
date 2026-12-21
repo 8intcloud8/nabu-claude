@@ -35,6 +35,11 @@ class BasMcpTests(unittest.TestCase):
         self.assertIn("ui/initialize", page["text"])
         self.assertNotRegex(page["text"], r"\.innerHTML\s*=|insertAdjacentHTML|outerHTML")
 
+    def test_page_address_changes_with_the_page(self):
+        import hashlib
+        # Hosts cache the page by address; an updated page must get a new one.
+        self.assertIn(hashlib.sha256(bas_mcp.PAGE.read_bytes()).hexdigest()[:12], bas_mcp.UI_URI)
+
     def test_show_bas_returns_the_dashboard_data(self):
         workspace = str(self.db.parent.parent)
         result = self.call("tools/call", {"name": "show_bas", "arguments": {
