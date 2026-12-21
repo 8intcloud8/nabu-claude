@@ -46,12 +46,18 @@ def record(path, request, connect, audit):
         raise ValueError('Ordered ISO period required')
     if not isinstance(request.get('records'),list) or not request['records']:
         raise ValueError('Nonempty purpose records required')
-    business,nickname = request['business_id'],request['source_nickname']
+    business,nickname = request['business_id'],request.get('source_nickname')
     with closing(connect(path)) as db, db:
         db.row_factory = sqlite3.Row
         db.execute('BEGIN IMMEDIATE')
         p=db.execute('SELECT business_id FROM workspace_profile WHERE id=1').fetchone()
         source=db.execute('SELECT owner,suffix FROM payment_sources WHERE business_id=? AND nickname=?',(business,nickname)).fetchone()
+        if not source:
+            # Find the card from the account (its id ends with the card's last digits); its name is not needed.
+            found=[r for r in db.execute("SELECT nickname,owner,suffix FROM payment_sources WHERE business_id=? AND owner='personal' AND suffix<>''",(business,))
+                   if str(request.get('account_id','')).endswith(r[2])]
+            if len(found)==1:
+                nickname,source=found[0][0],found[0][1:]
         if not p or p[0]!=business or not source or source[0]!='personal' or not source[1]:
             raise ValueError('Current business and confirmed personal payment source required')
         seen=set();saved=0

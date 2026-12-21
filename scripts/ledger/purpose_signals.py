@@ -284,13 +284,19 @@ def suggest(path, start, end, connect):
             "how_to_record": {
                 "Business": f"post the expense and GST (tax invoice needed) with the credit to {funding} "
                             f"{'Owner A Funds Introduced' if funding == chart.FUNDS_INTRODUCED else 'Loan (owed to the director)'}",
-                "Personal": "review-transaction-purpose with outside_bas=true: no expense, no GST",
+                "Personal": ("personal card: review-transaction-purpose with {business_id, account_id (the line's "
+                             "account), start, end, confirmed_by \"user\", records: [{transaction_id, purpose "
+                             "\"Personal\", category \"Personal\", outside_bas true, reason}]}; many lines in one "
+                             "call; no expense, no GST"),
                 "Personal on the business account": (
                     f"save a proposal: debit {chart.DRAWINGS if entity == 'sole_trader' else chart.LOAN} "
                     f"{'Owner A Drawings' if entity == 'sole_trader' else 'Loan (the director owes the company)'}, "
                     "credit 090, gst {label excluded, zero gross and GST, purpose \"Personal\"}; no ATO source needed"),
                 "Shared": "ask the business-use %, then allocate-running-costs; never assume a %",
-                "Transfer": "card repayment or transfer: not a purchase, no GST"}}
+                "Transfer": ("not a purchase, no GST. Personal card repayment: record it like Personal with "
+                             "category \"Card repayment\". Between the business's own accounts: 855 transfer, "
+                             "see classify-transactions. Owner money in or out of the business account: 900 Loan "
+                             "(company) or 881/880 (sole trader), with gst.purpose \"Personal\".")}}
 
 
 def _line(tx, key, purpose, confidence, signals, on_business=False):

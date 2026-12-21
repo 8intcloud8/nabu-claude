@@ -29,6 +29,11 @@ class TransactionPurposeTests(SupplierLinkTests):
         self.purpose()
         with closing(connect(self.path)) as c, c:c.execute('update transactions set debit_cents=999 where id=2')
         with closing(connect(self.path)) as c, c:self.assertEqual(transaction_purpose.reviewed(c),{})
+    def test_account_id_or_no_nickname_finds_the_card(self):
+        # The card is found from the account itself; its name is not needed.
+        self.assertEqual(self.purpose(source_nickname='personal-9206')['saved_purposes'],1)
+        req=self.purpose.__func__  # noqa: F841
+        self.assertEqual(self.purpose(source_nickname=None,records=[{'transaction_id':2,'purpose':'Personal','category':'Personal','outside_bas':True,'reason':'User: personal'}])['saved_purposes'],1)
     def test_rejects_wrong_account_unconfirmed_and_invalid_purpose(self):
         for change in ({'account_id':'company'},{'confirmed_by':'assistant'},{'records':[{'transaction_id':2,'purpose':'Other','category':'Electricity','outside_bas':True,'reason':'x'}]}):
             with self.assertRaises(ValueError):self.purpose(**change)
