@@ -36,6 +36,26 @@ class DataOverviewTests(unittest.TestCase):
         self.assertIn("Acme Pty Ltd", result["markdown"])
         self.assertIn("open in your browser", result["markdown"])
 
+    def test_no_statements_or_invoices_tells_the_user_where_to_put_them(self):
+        import shutil
+        with tempfile.TemporaryDirectory() as folder:
+            db = Path(folder) / "db" / "accounting.db"
+            db.parent.mkdir()
+            run(db, "setup-accounting", "--request", "-", stdin=json.dumps({
+                "business_id": "acme", "legal_name": "Acme Pty Ltd", "entity_type": "company",
+                "gst_registered": True, "gst_basis": "cash"}))
+            shutil.rmtree(Path(folder) / "bankstatements")
+            result = run(db, "data-overview", "--start", "2026-07-01", "--end", "2026-09-30")
+            # A deleted folder is made again, so the user has somewhere to put the files.
+            self.assertTrue((Path(folder) / "bankstatements").is_dir())
+            bank, invoices = result["missing"]["bankstatements"], result["missing"]["invoices"]
+            self.assertIn(str((Path(folder) / "bankstatements").resolve()), bank)
+            self.assertIn("Download", bank)
+            self.assertIn(str((Path(folder) / "invoices").resolve()), invoices)
+            self.assertIn("Gmail", invoices)
+            self.assertIn(bank, result["markdown"])
+            self.assertIn(invoices, result["markdown"])
+
     def test_files_waiting_means_import_first_no_workbook(self):
         with tempfile.TemporaryDirectory() as folder:
             db = Path(folder) / "db" / "accounting.db"

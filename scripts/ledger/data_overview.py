@@ -141,6 +141,22 @@ def open_command(db_path, csv_path, title, start, end):
         "review-table", "--csv", str(Path(csv_path).resolve()), "--title", title, "--start", start, "--end", end])
 
 
+def missing(o, root):
+    """What to tell the user when the period has no bank statements or no invoices at all."""
+    result = {}
+    if not o["bank_accounts"]:
+        result["bankstatements"] = (
+            f"❌ No bank statements for {o['period']['start']} to {o['period']['end']}. Download them from your "
+            f"bank's internet banking (CSV or PDF, every business account and card) and put them in "
+            f"{(root / 'bankstatements').resolve()}")
+    if not (o["invoices"]["sale"]["count"] or o["invoices"]["purchase"]["count"]):
+        result["invoices"] = (
+            f"❌ No invoices for this period. Put your sales invoices, bills and receipts in "
+            f"{(root / 'invoices').resolve()}, or say \"Find my business invoices in Gmail for this period\" "
+            "and I'll save the ones you pick there")
+    return result
+
+
 def markdown(o):
     b, period, t, inv, files = o["business"], o["period"], o["transactions"], o["invoices"], o["files_not_imported"]
     gst = "not GST registered" if b["gst_registered"] is False else f"GST {b['gst_basis']} basis"
@@ -155,7 +171,7 @@ def markdown(o):
         f"- Wages and tax withheld: {'saved' if o['wages_saved'] else 'not saved yet'}. "
         f"Files not imported: {files['bankstatements'] + files['invoices']}.", "",
         "Every transaction and invoice is open in your browser: search, sort, and click a card to see "
-        "what still needs you."])
+        "what still needs you.", *(["", *("- " + line for line in o["missing"].values())] if o.get("missing") else [])])
 
 
 def overview_for(path, start, end, connect, output=None):
@@ -163,6 +179,9 @@ def overview_for(path, start, end, connect, output=None):
 
     output = Path(output) if output else (product_store.root_for(path) / "output" / date.today().isoformat()
                                           / "reports" / f"Data for BAS {start} to {end}.csv")
+    root = product_store.root_for(path)
+    for folder in product_store.INPUT_FOLDERS.values():
+        (root / folder).mkdir(parents=True, exist_ok=True)  # a deleted folder is made again
     with closing(connect(path)) as db:
         db.row_factory = sqlite3.Row
         result = overview(db, start, end)
@@ -177,5 +196,6 @@ def overview_for(path, start, end, connect, output=None):
         write_table(db, result, output)
     result["table_csv"] = str(output)
     result["open_table"] = open_command(path, output, f"Data for BAS {start} to {end}", start, end)
+    result["missing"] = missing(result, root)
     result["markdown"] = markdown(result)
     return result
