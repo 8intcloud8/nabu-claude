@@ -147,7 +147,7 @@ def missing(o, root):
     if not o["bank_accounts"]:
         result["bankstatements"] = (
             f"❌ No bank statements for {o['period']['start']} to {o['period']['end']}. Download them from your "
-            f"bank's internet banking (CSV or PDF, every business account and card) and put them in "
+            f"bank's internet banking as CSV files (every business account and card) and put them in "
             f"{(root / 'bankstatements').resolve()}")
     if not (o["invoices"]["sale"]["count"] or o["invoices"]["purchase"]["count"]):
         result["invoices"] = (
