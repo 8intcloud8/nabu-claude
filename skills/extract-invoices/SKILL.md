@@ -21,7 +21,7 @@ If `ato-docs` is unavailable, follow [the bundled ATO workflow](../../references
 
 # Extract bills and invoices
 
-On Windows, never run `python3`, `py` or `python` directly: Codex often cannot run them, and the command then fails with "file not found". Once per chat, run `powershell -NoProfile -ExecutionPolicy Bypass -File "<absolute path to ../../scripts/install/find_python.ps1>"` and use the path it prints in place of `python3` in every command in this skill, as `& "<python path>" "<absolute script path>" ...`. Use absolute paths for scripts and files.
+On Windows, never run `python3`, `py` or `python` directly: they often cannot be run that way, and the command then fails with "file not found". Once per chat, run `powershell -NoProfile -ExecutionPolicy Bypass -File "<absolute path to ../../scripts/install/find_python.ps1>"` and use the path it prints in place of `python3` in every command in this skill, as `& "<python path>" "<absolute script path>" ...`. Use absolute paths for scripts and files.
 
 
 
@@ -83,7 +83,7 @@ Stores invoice details and source references; original files must remain availab
 
 Use the host Python 3.11+ runtime; packages installed by the setup check are found automatically. Source files are copied into the workspace documents directory and hash verified. Relative evidence paths survive moving the complete workspace.
 
-## Show the review table in Codex
+## Show the review table in the browser
 
 Create an invoice-review CSV from the returned invoice records when no review CSV exists. Include invoice ID, supplier, invoice number/date, currency, total_cents, gst_cents, review status, issues and source path. Open it before requesting extraction corrections or proceeding to matching.
 
@@ -147,7 +147,7 @@ Use match-payments to record confirmed payment ownership, claim approval and rei
 
 ## Showing transactions
 
-Whenever you show the user bank transactions (any list: "show me these", a payee group, the unclassified ones), run `export-transactions --start --end` with `--ids 12,15,...` for just those transactions (for the whole period, link the live `output/BAS live/<start> to <end>/BAS workbook.xlsx` instead: every change rewrites it). It writes an Excel workbook in `output/` with a Summary by payee and one row per transaction showing its status (Classified, Proposed, Not classified), category and GST. Give the user the workbook link, plus a short grouped summary in chat (count and total per payee group). When the user asks to see transactions in chat (inline, "list them", "show me"), paste the command's `chat_table` exactly as returned, whatever the row count: do not retype it, reformat it, add columns or put it in a code block. Without such a request, never paste a table of more than 10 transactions in chat. For proposals the user will approve in Excel, use `export-proposals` instead: its Decision column can be applied back.
+Whenever you show the user bank transactions (any list: "show me these", a payee group, the unclassified ones), run `export-transactions --start --end` with `--ids 12,15,...` for just those transactions (leave `--ids` out for the whole period). Run its `open_table` value exactly as given as a background command, read `review_url` from its first output line and open it in the browser (macOS `open "<review_url>"`, Windows `start "" "<review_url>"`): it shows each transaction's status (Classified, Proposed, Not classified), category and GST, with search and sorting. Add a short grouped summary in chat (count and total per payee group). The command also writes an Excel copy (`workbook`); link it only when the user asks for Excel. When the user asks to see transactions in chat (inline, "list them", "show me"), paste the command's `chat_table` exactly as returned, whatever the row count: do not retype it, reformat it, add columns or put it in a code block. Without such a request, never paste a table of more than 10 transactions in chat. For proposals the user wants to approve in Excel, use `export-proposals` instead: its Decision column can be applied back.
 
 ## How to answer
 

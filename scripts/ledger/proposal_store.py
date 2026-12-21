@@ -434,7 +434,8 @@ def chat_table(rows):
 
 
 def export_transactions(path, start, end, output, connect, ids=None):
-    """Excel view of transactions, classified or not: a Summary by payee and one row each."""
+    """Transactions, classified or not: a CSV for the browser review table (`open_table`), and an
+    Excel copy (a Summary by payee and one row each) for when the user asks for Excel."""
     from openpyxl import Workbook
     from openpyxl.styles import Font
 
@@ -452,7 +453,13 @@ def export_transactions(path, start, end, output, connect, ids=None):
         ("Money out", sum(r[4] or 0 for r in rows), True), ("Money in", sum(r[5] or 0 for r in rows), True)])
     output.parent.mkdir(parents=True, exist_ok=True)
     book.save(output)
-    return {"workbook": str(output), "rows": len(rows),
+    from scripts.ledger import data_overview
+
+    table = output.with_suffix(".csv")
+    data_overview.write_csv(data_overview.bank_rows(rows), table)
+    return {"table_csv": str(table),
+            "open_table": data_overview.open_command(path, table, f"Transactions {start} to {end}", start, end),
+            "workbook": str(output), "rows": len(rows),
             "not_classified": sum(r[STATUS_COL] == "Not classified" for r in rows),
             "chat_table": chat_table(rows)}
 

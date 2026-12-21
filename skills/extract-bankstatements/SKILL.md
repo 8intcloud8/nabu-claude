@@ -21,7 +21,7 @@ If `ato-docs` is unavailable, follow [the bundled ATO workflow](../../references
 
 # Extract Bank Statement
 
-On Windows, never run `python3`, `py` or `python` directly: Codex often cannot run them, and the command then fails with "file not found". Once per chat, run `powershell -NoProfile -ExecutionPolicy Bypass -File "<absolute path to ../../scripts/install/find_python.ps1>"` and use the path it prints in place of `python3` in every command in this skill, as `& "<python path>" "<absolute script path>" ...`. Use absolute paths for scripts and files.
+On Windows, never run `python3`, `py` or `python` directly: they often cannot be run that way, and the command then fails with "file not found". Once per chat, run `powershell -NoProfile -ExecutionPolicy Bypass -File "<absolute path to ../../scripts/install/find_python.ps1>"` and use the path it prints in place of `python3` in every command in this skill, as `& "<python path>" "<absolute script path>" ...`. Use absolute paths for scripts and files.
 
 
 
@@ -39,7 +39,7 @@ Each CSV or Excel file goes through three steps — map, extract, validate — i
 
 **2. Reuse the requested reporting dates.** Ask for dates only when missing; a BAS quarter does not require a new financial-year question.
 
-**3. Check dependencies:** Run `../../scripts/install/check_environment.py status`. If `missing_packages` is not empty, tell the user its message and, on a yes, run `../../scripts/install/check_environment.py install` (it installs into a private folder in the Codex home; request approval for network and that folder). The scripts find those packages by themselves afterwards. Never change system Python packages or use `--break-system-packages`.
+**3. Check dependencies:** Run `../../scripts/install/check_environment.py status`. If `missing_packages` is not empty, tell the user its message and, on a yes, run `../../scripts/install/check_environment.py install` (it installs into a private folder in the user's home, `~/.codex/accounting-python`; request approval for network and that folder). The scripts find those packages by themselves afterwards. Never change system Python packages or use `--break-system-packages`.
 
 **4. List and identify files.** List all CSV/Excel/PDF files in the folder. Identify which are actual bank statements — skip anything that's clearly an invoice, bill, or receipt (those aren't statements and belong to a different workflow).
 
@@ -75,9 +75,9 @@ python3 ../../scripts/ledger/accounting_store.py export --account "<stable accou
 
 Omit `--account` only when exporting all imported accounts intentionally. Use `summary` for aggregate totals and `transactions` for relevant dated records in later conversations. Those commands are read-only and do not create missing storage. Do not add opening/closing balance claims to database summaries; use separately verified source balances.
 
-**6a. Hand off transaction review.** After faithful import, use classify-transactions to enrich the saved transactions and create or continue the single review workbook. It owns business/private purpose, categories, GST proposals and applying workbook edits. Supply stable transaction IDs, complete source rows and validation results. Preserve every source transaction.
+**6a. Hand off transaction review.** After faithful import, use classify-transactions to enrich the saved transactions and propose their categories. It owns business/private purpose, categories, GST proposals and applying the user's edits. Supply stable transaction IDs, complete source rows and validation results. Preserve every source transaction.
 
-**7. Report extraction and personal/business review results.** Include the following in the Excel workbook; keep chat to the workbook link and necessary questions/blockers. The parent agent converts internal JSON into readable results:
+**7. Report extraction and personal/business review results.** Report the following briefly in chat, and show the imported transactions in the browser table (see **Showing transactions**); keep chat to the key figures and necessary questions/blockers. The parent agent converts internal JSON into readable results:
 
 - Folder processed (or filename for an explicitly requested single-file test).
 - Transaction date range and transaction count.
@@ -106,11 +106,11 @@ Use the host Python 3.11+ runtime; packages installed by the setup check are fou
 
 ## Review handoff
 
-Use classify-transactions for the single versioned Excel review workbook and applying edits. Pass source counts, amounts, identities, exclusions and source-balance limitations. If unavailable, save the validated CSV and report classification/workbook creation as pending.
+Use classify-transactions for proposals and applying the user's edits. Pass source counts, amounts, identities, exclusions and source-balance limitations. If unavailable, save the validated CSV and report classification as pending.
 
 ## Showing transactions
 
-Whenever you show the user bank transactions (any list: "show me these", a payee group, the unclassified ones), run `export-transactions --start --end` with `--ids 12,15,...` for just those transactions (for the whole period, link the live `output/BAS live/<start> to <end>/BAS workbook.xlsx` instead: every change rewrites it). It writes an Excel workbook in `output/` with a Summary by payee and one row per transaction showing its status (Classified, Proposed, Not classified), category and GST. Give the user the workbook link, plus a short grouped summary in chat (count and total per payee group). When the user asks to see transactions in chat (inline, "list them", "show me"), paste the command's `chat_table` exactly as returned, whatever the row count: do not retype it, reformat it, add columns or put it in a code block. Without such a request, never paste a table of more than 10 transactions in chat. For proposals the user will approve in Excel, use `export-proposals` instead: its Decision column can be applied back.
+Whenever you show the user bank transactions (any list: "show me these", a payee group, the unclassified ones), run `export-transactions --start --end` with `--ids 12,15,...` for just those transactions (leave `--ids` out for the whole period). Run its `open_table` value exactly as given as a background command, read `review_url` from its first output line and open it in the browser (macOS `open "<review_url>"`, Windows `start "" "<review_url>"`): it shows each transaction's status (Classified, Proposed, Not classified), category and GST, with search and sorting. Add a short grouped summary in chat (count and total per payee group). The command also writes an Excel copy (`workbook`); link it only when the user asks for Excel. When the user asks to see transactions in chat (inline, "list them", "show me"), paste the command's `chat_table` exactly as returned, whatever the row count: do not retype it, reformat it, add columns or put it in a code block. Without such a request, never paste a table of more than 10 transactions in chat. For proposals the user wants to approve in Excel, use `export-proposals` instead: its Decision column can be applied back.
 
 ## How to answer
 

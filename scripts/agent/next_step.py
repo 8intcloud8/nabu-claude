@@ -1,7 +1,7 @@
 """What happens after every change: keep working, or stop and ask the user.
 
 Skill instructions are read only when a skill starts, and AGENTS.md only when the chat
-is opened in the workspace. The command result is the one thing Codex always sees right
+is opened in the workspace. The command result is the one thing Claude always sees right
 after it changes the books, so the guided ending travels with it.
 """
 
@@ -25,7 +25,7 @@ WRITE_COMMANDS = frozenset({
     "save-bank-rule", "end-bank-rule", "apply-bank-rules", "set-lock-date", "recode",
 })
 # Read commands that still return guidance: checking status before ending a reply must say
-# whether work is left, so Codex never stops with its own work undone.
+# whether work is left, so Claude never stops with its own work undone.
 STATUS_COMMANDS = frozenset({"workflow-status"})
 LINE_LIMIT = 320
 BAS_SCOPE = "Follow this guidance only when the user has requested BAS preparation and it is still in scope. "
@@ -217,7 +217,7 @@ def action(problem):
 
 
 def guidance(db_path, start=None, end=None):
-    """Keep working on Codex's own work; stop and ask only when the next item is the user's."""
+    """Keep working on Claude's own work; stop and ask only when the next item is the user's."""
     start, end = active_period(db_path, start, end)
     first = first_problem(db_path, start, end)
     period = f"{start} to {end}"

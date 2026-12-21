@@ -85,6 +85,17 @@ class TransactionWorkbookTests(unittest.TestCase):
         self.assertEqual(result["rows"], 2)
         self.assertEqual(sorted(r["ID"] for r in self.rows()), [2, 3])
 
+    def test_browser_table_of_the_chosen_transactions(self):
+        import csv
+        result = proposal_store.export_transactions(self.db, "2026-07-01", "2026-09-30", self.output, connect,
+                                                    ids=[2, 3])
+        with open(result["table_csv"], newline="", encoding="utf-8") as handle:
+            rows = list(csv.DictReader(handle))
+        self.assertEqual(len(rows), 2)
+        self.assertEqual({r["issues"] for r in rows}, {"Waiting for your OK", "Not sorted yet"})
+        self.assertTrue(next(r for r in rows if r["status"] == "Not classified")["description"].startswith("'="))
+        self.assertIn("review-table --csv", result["open_table"])
+
     def test_summary_sheet_groups_by_payee(self):
         proposal_store.export_transactions(self.db, "2026-07-01", "2026-09-30", self.output, connect)
         summary = load_workbook(self.output)["Summary"]

@@ -90,18 +90,23 @@ def plain(value):
     return proposal_store.cell(str(value or ""))
 
 
-def table_rows(db, start, end):
-    """One row per bank transaction and invoice; `issues` groups what still needs the user."""
-    from scripts.ledger import proposal_store
-
+def bank_rows(transactions):
+    """Table rows for `proposal_store.transaction_rows` output."""
     rows = []
-    for _tid, day, account, text, out, into, _purpose, category, _rate, gst, _why, status in \
-            proposal_store.transaction_rows(db, start, end):
+    for _tid, day, account, text, out, into, _purpose, category, _rate, gst, _why, status in transactions:
         status = plain(status)
         rows.append({"type": "Bank", "date": plain(day), "who": plain(account), "description": plain(text),
                      "money_out_cents": cents(out), "money_in_cents": cents(into), "gst_cents": cents(gst),
                      "account": plain(category), "status": status, "issues": ISSUES.get(status, ""),
                      "source": ""})
+    return rows
+
+
+def table_rows(db, start, end):
+    """One row per bank transaction and invoice; `issues` groups what still needs the user."""
+    from scripts.ledger import proposal_store
+
+    rows = bank_rows(proposal_store.transaction_rows(db, start, end))
     for _iid, day, who, number, role, total, gst, review, excluded, path in invoice_rows(db, start, end):
         status = "Not for this BAS" if excluded else ("Checked" if review == "verified" else "Needs check")
         total = str(total or 0)
@@ -115,14 +120,25 @@ def table_rows(db, start, end):
     return rows
 
 
-def write_table(db, o, output):
+def write_csv(rows, output):
     import csv
 
     output.parent.mkdir(parents=True, exist_ok=True)
     with output.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=COLUMNS)
         writer.writeheader()
-        writer.writerows(table_rows(db, o["period"]["start"], o["period"]["end"]))
+        writer.writerows(rows)
+
+
+def write_table(db, o, output):
+    write_csv(table_rows(db, o["period"]["start"], o["period"]["end"]), output)
+
+
+def open_command(db_path, csv_path, title, start, end):
+    """The background command that serves `csv_path` in the browser review table."""
+    return shlex.join([
+        "python3", str(Path(__file__).resolve().parent / "accounting_store.py"), "--db", str(Path(db_path).resolve()),
+        "review-table", "--csv", str(Path(csv_path).resolve()), "--title", title, "--start", start, "--end", end])
 
 
 def markdown(o):
@@ -160,9 +176,6 @@ def overview_for(path, start, end, connect, output=None):
                 "files_not_imported": waiting}
         write_table(db, result, output)
     result["table_csv"] = str(output)
-    result["open_table"] = shlex.join([
-        "python3", str(Path(__file__).resolve().parent / "accounting_store.py"), "--db", str(Path(path).resolve()),
-        "review-table", "--csv", str(output.resolve()), "--title", f"Data for BAS {start} to {end}",
-        "--start", start, "--end", end])
+    result["open_table"] = open_command(path, output, f"Data for BAS {start} to {end}", start, end)
     result["markdown"] = markdown(result)
     return result

@@ -11,7 +11,7 @@ After loading these instructions and before doing this work, say in chat: “I�
 
 ## Use Nabu’s local connection
 
-Start with the local launcher's `status` command described below. Do not discover, load or call the hosted ChatGPT Xero integration, including tools under `mcp__codex_apps__xero`. Its **Reconnect** card applies to a separate sign-in. A missing or failed local tool is a local setup issue. Report the local result and the exact next step before ending the turn.
+Start with the local launcher's `status` command described below. Do not discover, load or call any other Xero integration or connector (such as a hosted Xero connector). It uses a separate sign-in. A missing or failed local tool is a local setup issue. Report the local result and the exact next step before ending the turn.
 
 ## Shared case memory
 
@@ -28,13 +28,13 @@ If `ato-docs` is unavailable, follow [the bundled ATO workflow](../../references
 
 Use the bundled scripts on the user's desktop computer. Resolve `../../scripts/` relative to this skill directory. Do not collect client secrets, passwords, authorization codes or tokens in chat, launchers, command arguments or reports.
 
-## Setup in Codex Desktop
+## Setup in Claude Desktop
 
 Run the bundled commands yourself. Resolve the plugin path from this skill. On macOS and Linux, use `/bin/sh <plugin>/xero-mcp.sh <action>` for every action below. On Windows, run `powershell -NoProfile -ExecutionPolicy Bypass -File "<plugin>/scripts/install/find_python.ps1"` once and use the path it prints: `& "<python path>" "<plugin>/scripts/xero/xero_auth.py" <action>`. Never use `py` or `python` directly. Request any required host approval for the specific local operation. The user handles Xero login, app registration and browser consent. Keep passwords, secrets, callback URLs and tokens out of chat.
 
 1. Run the launcher with `status`. If it names an organisation, go straight to verification. For a check-only request report any missing or invalid connection. If the user asked to set up or repair and `app_configured` is true, reuse the saved Client ID, even if no organisation was selected on the last try. A saved legacy Web App uses `--web-app`.
 2. If there is no saved Client ID, give the user this one-time setup in [Xero My Apps](https://developer.xero.com/app/manage). After they sign in, choose **New app**, enter **Nabu** for the name, select **Mobile or desktop app**, use `http://localhost` for the app URL and `http://localhost:8000/callback` for the redirect URI. Have them accept Xero’s terms, click **Create app**, and send only the **Client ID**. Wait for it. If they already have a Xero desktop app, reuse its Client ID and check that its redirect URI matches.
-3. Tell the user before launching: “I’ll open Xero consent. Select your organisation and click **Allow access**.” Run the launcher with `setup --client-id <Client ID>` with the ID passed as one literal argument, or omit it for the saved app. Start a persistent command session and yield after a few seconds. As soon as it prints `Open Xero consent:`, share that exact local URL as a clickable **Open Xero consent** link, even if the browser appears to have opened. Keep the same command running and poll it for the final result. The link works on the same computer for up to five minutes. Do not ask for the URL the browser redirects to after consent or start a second listener while this one waits.
+3. Tell the user before launching: “I’ll open Xero consent. Select your organisation and click **Allow access**.” Run the launcher with `setup --client-id <Client ID>` with the ID passed as one literal argument, or omit it for the saved app. Start it as a background command and check its output after a few seconds. As soon as it prints `Open Xero consent:`, share that exact local URL as a clickable **Open Xero consent** link, even if the browser appears to have opened. Keep the same command running and poll it for the final result. The link works on the same computer for up to five minutes. Do not ask for the URL the browser redirects to after consent or start a second listener while this one waits.
 4. If the result confirms an organisation, run the launcher with `verify` immediately. If Xero returned no organisation, explain where to select it and wait for the user to retry. Keep the saved app. If the selector is unavailable, ask the user to confirm access to that organisation in Xero rather than cycling through sign-in.
 
 Default access: reads (invoices, payments, settings, manual journals, reports) plus write for bank transactions and contacts, which sending the books to Xero needs, and `offline_access` for renewal. These are Xero's granular scopes, which apps created from 2 March 2026 must use. Scopes do not authorize transactions: anything written to Xero still needs the user's confirmation in chat. If Xero says a scope is invalid, ask the user to check the app's scopes in Xero My Apps.
@@ -47,7 +47,7 @@ This folder belongs to Nabu alone. `~/.xero_mcp` is used by other Xero tools (su
 
 ## Register and verify MCP
 
-Run the launcher with `verify`. It starts the same bundled local MCP server, calls its read-only organisation tool, and reports only the organisation name. It works in the setup chat, even if Codex has yet to reload its list of Xero tools. If it fails, show the specific local message and what fixes it. Say setup succeeded only after the lookup succeeds. After success, ask the user to reopen Codex once to load the full tool list for other chats. The plugin registers the server, so no manual Codex configuration is needed.
+Run the launcher with `verify`. It starts the same bundled local MCP server, calls its read-only organisation tool, and reports only the organisation name. It works in the setup chat, even if Claude has yet to reload its list of Xero tools. If it fails, show the specific local message and what fixes it. Say setup succeeded only after the lookup succeeds. After success, ask the user to quit and reopen Claude once to load the full tool list for other chats. The plugin registers the server, so no manual configuration is needed.
 
 The launcher installs the pinned official `@xeroapi/xero-mcp-server@0.0.18` runtime under `~/.ai-accounting/xero/runtime` on first use. It attaches a local token manager to that server's authentication interface without modifying upstream package files. Node.js/npm and network access are required for this first installation. Other upstream versions must be reviewed before changing the pin.
 

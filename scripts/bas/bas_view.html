@@ -123,10 +123,10 @@ const days=d=>Math.round((new Date(d+'T00:00:00')-new Date(new Date().toDateStri
 const ask=q=>q.replace(/^Shall I /,'').replace(/ now\?$|\?$/,'').replace(/^./,c=>c.toUpperCase());
 let args={},data=null,rows=null,accounts=[],edits={},filter='All',search='',last={};
 
-// MCP Apps bridge: JSON-RPC over postMessage with the host (Codex).
+// MCP Apps bridge: JSON-RPC over postMessage with the host (Claude).
 let nextId=1;const waiting=new Map();
 function rpc(method,params){const id=nextId++;window.parent.postMessage({jsonrpc:'2.0',id,method,params},'*');
-  return new Promise((ok,fail)=>{waiting.set(id,{ok,fail});setTimeout(()=>{if(waiting.delete(id))fail(new Error('No answer from Codex'))},30000)})}
+  return new Promise((ok,fail)=>{waiting.set(id,{ok,fail});setTimeout(()=>{if(waiting.delete(id))fail(new Error('No answer from Claude'))},30000)})}
 const notify=(method,params)=>window.parent.postMessage({jsonrpc:'2.0',method,params},'*');
 window.addEventListener('message',e=>{const m=e.data;if(!m||m.jsonrpc!=='2.0')return;
   if(m.id!=null&&!m.method){const w=waiting.get(m.id);if(!w)return;waiting.delete(m.id);m.error?w.fail(new Error(m.error.message)):w.ok(m.result);return}
@@ -153,7 +153,7 @@ function draw(d){
   const L=d.labels,net=L['9']??0;put('moneyLabel',net<0?'Refund due (label 9)':'Amount to pay (label 9)');put('net',money(Math.abs(net)));
   put('netNote',d.labels_final?'Ready for the BAS':'Figures so far');
   $('labels').replaceChildren(...[['G1','Total sales'],['1A','GST on sales'],['1B','GST credits'],['W2','Tax withheld']].map(([k,name])=>{
-    const b=node('button');b.type='button';b.title='Ask Codex what makes up '+k;b.append(node('b','',`${k} ${name}`),node('strong','',money(L[k]??0)));
+    const b=node('button');b.type='button';b.title='Ask Claude what makes up '+k;b.append(node('b','',`${k} ${name}`),node('strong','',money(L[k]??0)));
     b.onclick=()=>say(`Show me what makes up ${k} (${name}) on my BAS for ${d.start} to ${d.end}, line by line.`);return b}));
   const t=d.transactions;put('txTotal',t.total.toLocaleString('en-AU'));
   $('stack').replaceChildren(...[['k1',t.classified],['k2',t.proposed],['k3',t.uncategorised]].map(([k,v])=>{const i=node('i',k);i.style.flexGrow=v;return i}));
@@ -194,7 +194,7 @@ function drawRows(){
 function drawTable(){
   const s=search.toLowerCase(),keep=FILTERS[filter];
   const shown=rows.filter(r=>keep(r)&&(!s||String(r.Description).toLowerCase().includes(s)||String(r.Category).toLowerCase().includes(s)));
-  $('rows').replaceChildren(...shown.slice(0,500).map(r=>{const tr=node('tr');tr.title='Ask Codex about this transaction';
+  $('rows').replaceChildren(...shown.slice(0,500).map(r=>{const tr=node('tr');tr.title='Ask Claude about this transaction';
     const amount=r['Money in']?r['Money in']:-(r['Money out']||0);
     tr.append(node('td','',r.Date),node('td','',String(r.Description).replace(/^'/,'')),node('td','num',cents(amount)));
     const st=node('td');st.append(node('span','st p-'+purpose(r).replace(' ','-'),purpose(r)));
@@ -202,7 +202,7 @@ function drawTable(){
     if(edits[r.ID]!==undefined)tr.classList.add('changed');
     tr.onclick=e=>{if(e.target.closest('select'))return;say(`About transaction #${r.ID} on ${r.Date} (${String(r.Description).replace(/^'/,'')}, ${cents(amount)}): what is it, is it business, personal or shared, and how should it be treated for GST?`);}
     return tr}));
-  $('txNote').textContent=`${shown.length} shown${shown.length>500?', first 500 listed':''}. Change a category, then Save. Click a row to ask Codex about it.`;
+  $('txNote').textContent=`${shown.length} shown${shown.length>500?', first 500 listed':''}. Change a category, then Save. Click a row to ask Claude about it.`;
   drawSavebar();
   resize();
 }
@@ -222,7 +222,7 @@ function categoryCell(r){
   sel.value=edits[r.ID]??'';
   sel.onchange=()=>{if(sel.value&&sel.value!==r.Code)edits[r.ID]=sel.value;else delete edits[r.ID];drawTable()};
   td.append(sel);return td}
-// Straight from the table: a same-kind swap on a posted row or a proposal. Everything else goes to Codex.
+// Straight from the table: a same-kind swap on a posted row or a proposal. Everything else goes to Claude.
 const direct=r=>r.Edit==='table'&&kindOf(edits[r.ID])===kindOf(r.Code);
 function drawSavebar(){const n=Object.keys(edits).length;$('savebar').hidden=!n;
   $('pending').textContent=`${n} change${n===1?'':'s'} not saved`;resize()}
@@ -244,7 +244,7 @@ $('save').onclick=async()=>{
     if(codex.length){
       const list=codex.map(r=>`#${r.ID} ${r.Date} ${String(r.Description).replace(/^'/,'')} (${cents(r['Money in']||-(r['Money out']||0))}): ${nameOf(edits[r.ID])}`).join('\n');
       await say(`Change the category of these transactions as I chose in the BAS view, working out the GST treatment for each:\n${list}`);
-      lines.push(`Sent ${codex.length} to Codex: ${codex.length===1?'it needs':'they need'} the GST worked out.`);
+      lines.push(`Sent ${codex.length} to Claude: ${codex.length===1?'it needs':'they need'} the GST worked out.`);
       for(const r of codex)delete edits[r.ID];
     }
   }catch(e){lines.push('Not saved: '+e.message)}

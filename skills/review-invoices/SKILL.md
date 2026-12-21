@@ -23,7 +23,7 @@ If `ato-docs` is unavailable, follow [the bundled ATO workflow](../../references
 
 # Review invoices
 
-On Windows, never run `python3`, `py` or `python` directly: Codex often cannot run them, and the command then fails with "file not found". Once per chat, run `powershell -NoProfile -ExecutionPolicy Bypass -File "<absolute path to ../../scripts/install/find_python.ps1>"` and use the path it prints in place of `python3` in every command in this skill, as `& "<python path>" "<absolute script path>" ...`. Use absolute paths for scripts and files.
+On Windows, never run `python3`, `py` or `python` directly: they often cannot be run that way, and the command then fails with "file not found". Once per chat, run `powershell -NoProfile -ExecutionPolicy Bypass -File "<absolute path to ../../scripts/install/find_python.ps1>"` and use the path it prints in place of `python3` in every command in this skill, as `& "<python path>" "<absolute script path>" ...`. Use absolute paths for scripts and files.
 
 Review documents before `extract-invoices`. The goal is a useful, smaller set of
 source documents per transaction, not merely finding byte-identical files.
@@ -210,16 +210,14 @@ python3 ../../scripts/web/review_folder.py --source "<reviewed folder>" --csv "<
 ```
 
 Resolve the script relative to this skill. Keep the server running, read its
-`review_url`, and open that URL in Codex's browser. It provides search, category
+`review_url`, and open that URL in the browser (macOS `open "<review_url>"`, Windows `start "" "<review_url>"`). It provides search, category
 filters, individual document checkboxes, a selection count across filters, a
 confirmation dialog, and a recoverable quarantine action. Verify rendering;
 describe a queued opening as queued. Do not replace it with a raw CSV unless
 the view is unavailable. No documents are selected by default.
 
 If the script exits reporting that the loopback port is blocked, the host
-sandbox denies network access to shell commands. Relay its remedy
-(`network_access = true` under `[sandbox_workspace_write]` in
-`~/.codex/config.toml`, then restart Codex) and stop. Quarantine and restore
+sandbox denies network access to shell commands. Relay its message and stop. Quarantine and restore
 require this page, so report the review as blocked, not completed: never claim
 documents were reviewed in the browser, moved or cleaned up, and do not fall
 back to approving moves through chat. A saved CSV/Markdown export may be

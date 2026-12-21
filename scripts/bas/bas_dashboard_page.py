@@ -1,6 +1,6 @@
 """The BAS dashboard page. Data arrives as JSON in place of __DASHBOARD__; every
 value is written with textContent, never as HTML. Saved as a file it reloads itself,
-so an open page follows the books as Codex works."""
+so an open page follows the books as Claude works."""
 
 PAGE = r"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -67,7 +67,7 @@ ul.todo li::before{content:"";width:7px;height:7px;border-radius:50%;background:
   </header>
   <section class="card" id="next" aria-live="polite">
     <span class="eyebrow" id="who">Next</span><h2 id="question"></h2><p id="detail"></p>
-    <div class="row"><button class="primary" id="go" type="button">Copy for Codex</button><span class="how">Paste it into your Codex chat.</span></div>
+    <div class="row"><button class="primary" id="go" type="button">Copy for Claude</button><span class="how">Paste it into your Claude chat.</span></div>
   </section>
   <div class="pair">
     <section class="card hero"><span class="eyebrow" id="moneyLabel">Amount to pay</span><strong id="net"></strong><span class="note" id="netNote"></span>
@@ -92,7 +92,7 @@ const days=d=>Math.round((new Date(d+'T00:00:00')-new Date(new Date().toDateStri
 function node(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
 let toastTimer;
 async function copy(text){
-  try{await navigator.clipboard.writeText(text);toast('Copied. Paste it into Codex.')}
+  try{await navigator.clipboard.writeText(text);toast('Copied. Paste it into Claude.')}
   catch{const m=$('manual');m.hidden=false;m.value=text;m.select();toast('Select the text below and copy it.')}
 }
 function toast(text){const t=$('toast');t.textContent=text;t.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.hidden=true,2600)}
@@ -124,8 +124,8 @@ function draw(d){
 draw(boot.data);
 if(live){setInterval(async()=>{
   try{const r=await fetch('/api/status',{headers:{'X-Dashboard-Token':boot.token}});if(r.ok)draw(await r.json());else throw 0}
-  catch{$('liveText').textContent='Not updating · ask Codex to open the dashboard again'}
+  catch{$('liveText').textContent='Not updating · ask Claude to open the dashboard again'}
 },boot.refresh*1000)}
-else{setTimeout(()=>location.reload(),boot.refresh*1000)}  // Codex rewrites this file after every change.
+else{setTimeout(()=>location.reload(),boot.refresh*1000)}  // Claude rewrites this file after every change.
 </script></body></html>
 """

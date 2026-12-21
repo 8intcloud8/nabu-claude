@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""BAS dashboard: one page showing where a period stands, beside the Codex chat.
+"""BAS dashboard: one page showing where a period stands, beside the Claude chat.
 
 Reads the accounting database read-only, so showing it costs no model tokens and can
 never change the books. Served live it refreshes by itself; saved as a file it is a
-snapshot. Each step offers a ready message to paste into Codex.
+snapshot. Each step offers a ready message to paste into Claude.
 """
 
 import argparse
@@ -33,7 +33,7 @@ from scripts.web.local_server import LocalHandler
 STEP_NAMES = ("Setup", "Bank statements", "Invoices", "Transactions",
               "Payroll and BAS items", "Reconciliation", "BAS draft")
 BAS_STEP = len(STEP_NAMES)
-# What to paste into Codex to clear each kind of open problem.
+# What to paste into Claude to clear each kind of open problem.
 REQUESTS = {
     "intake_question": "$manage-accounting Ask me the open questions for my BAS, {period}.",
     "bank_missing": "$extract-bankstatements Import the bank statements in bankstatements/ for {period}.",

@@ -244,7 +244,7 @@ def setup(args):
 
 
 def status():
-    """What Codex needs to know: signed in, and which organisations are connected."""
+    """What Claude needs to know: signed in, and which organisations are connected."""
     cfg = load()
     result = {
         'app_configured': bool(cfg.get('XERO_CLIENT_ID')),
@@ -282,7 +282,7 @@ def connected():
 
 
 def serve_not_ready(reason, stdin=None, stdout=None):
-    """A minimal MCP server with one status tool, so Codex starts cleanly before Xero is set up."""
+    """A minimal MCP server with one status tool, so Claude starts cleanly before Xero is set up."""
     stdin, stdout = stdin or sys.stdin, stdout or sys.stdout
     for line in stdin:
         try:
@@ -322,7 +322,7 @@ def run_server(args):
         return serve_not_ready('Xero is not connected. Open Nabu and choose Connect Xero.')
     if not npm or not node:
         return serve_not_ready('Xero needs Node.js 22.12 or newer. Tell the user to install it from '
-                               'nodejs.org, quit Codex completely and open it again.')
+                               'nodejs.org, quit Claude completely and open it again.')
     try:
         connection = status()
     except RuntimeError as exc:
@@ -346,7 +346,7 @@ def run_server(args):
                            stdout=sys.stderr, check=True)
         except (OSError, subprocess.SubprocessError):
             return serve_not_ready('The Xero tools could not be downloaded (no internet?). '
-                                   'Tell the user to check the connection, then quit and reopen Codex.')
+                                   'Tell the user to check the connection, then quit and reopen Claude.')
     env = {k: v for k, v in os.environ.items() if k not in
            ('XERO_CLIENT_ID', 'XERO_CLIENT_SECRET', 'XERO_CLIENT_BEARER_TOKEN')}
     env['XERO_CLIENT_BEARER_TOKEN'] = 'managed-by-local-token-manager'

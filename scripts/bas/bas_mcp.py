@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""BAS inline view for Codex: an MCP server whose `show_bas` tool renders an interactive
+"""BAS inline view for Claude: an MCP server whose `show_bas` tool renders an interactive
 dashboard right in the chat (MCP Apps). Standard library only; JSON-RPC over stdio.
 
 The view reads the books read-only. Its buttons send a message to the chat
@@ -28,7 +28,7 @@ UI_URI = "ui://bas/dashboard.html"
 UI_MIME = "text/html;profile=mcp-app"
 PAGE = Path(__file__).with_name("bas_view.html")
 PROTOCOL = "2025-06-18"
-WORKSPACE_ARG = {"type": "string", "description": "Workspace folder; omit for the one chosen in Codex"}
+WORKSPACE_ARG = {"type": "string", "description": "Workspace folder; omit for the one chosen in this chat"}
 PERIOD_ARGS = {
     "start": {"type": "string", "description": "Period start YYYY-MM-DD; omit for the current BAS quarter"},
     "end": {"type": "string", "description": "Period end YYYY-MM-DD"},
@@ -81,7 +81,7 @@ def database(workspace=None):
     if not workspace:
         selector = codex_home() / "accounting-workspace.json"
         if not selector.exists():
-            raise ValueError("No accounting workspace is chosen yet. Ask Codex to set up your accounting.")
+            raise ValueError("No accounting workspace is chosen yet. Ask Claude to set up your accounting.")
         workspace = json.loads(selector.read_text(encoding="utf-8"))["workspace"]
     db = Path(workspace).expanduser().resolve() / "db" / "accounting.db"
     if not db.exists():
@@ -138,7 +138,7 @@ def save_edits(args):
             bas_dashboard.refresh_live(db, start, end)
         except (OSError, ImportError):
             pass  # The books are saved; the live files catch up on the next change.
-    text = (f"Saved {len(result['saved'])} category change(s); {len(result['for_codex'])} need Codex; "
+    text = (f"Saved {len(result['saved'])} category change(s); {len(result['for_codex'])} need Claude; "
             f"{len(result['errors'])} could not be saved.")
     return {"content": [{"type": "text", "text": text}], "structuredContent": result}
 

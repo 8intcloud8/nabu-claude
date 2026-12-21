@@ -25,10 +25,10 @@ If `ato-docs` is unavailable, follow [the bundled ATO workflow](../../references
 
 Find every bill, invoice and receipt in Gmail for a period, show them in one checklist inline in the chat, and save the ones the user selects into the accounting workspace.
 
-Everything runs on Codex's built-in tools and one local script; there is no invoice server to install.
+Everything runs on the Gmail connector and one local script; there is no invoice server to install.
 
-- **Gmail:** Codex's built-in Gmail plugin searches, reads messages or threads and gives attachment links. Tool names differ between Gmail versions (for example `gmail_search_emails` or a thread search, `gmail_read_email` or a thread read, `gmail_read_attachment`): use whichever search, read and attachment tools are available.
-- **Checklist:** the built-in Visualize skill shows the checklist inline.
+- **Gmail:** the Gmail connector searches, reads messages or threads and gives attachment links. Tool names differ between Gmail versions (for example `gmail_search_emails` or a thread search, `gmail_read_email` or a thread read, `gmail_read_attachment`): use whichever search, read and attachment tools are available.
+- **Checklist:** shown inline where the app can show it; the pasted list always works.
 - **Merge and save:** `<python> <plugin>/scripts/intake/email_invoices.py`, where `<plugin>` is this skill folder's `../..`. It prints only counts, paths and failures.
 
 `<python>` is `python3` on Mac and Linux. On Windows, use the path printed by `powershell -NoProfile -ExecutionPolicy Bypass -File "<plugin>/scripts/install/find_python.ps1"`.
@@ -36,7 +36,7 @@ Everything runs on Codex's built-in tools and one local script; there is no invo
 ## Output rules
 
 - Every search result message must show the list: paste the checklist command's `chat_list` exactly as returned, every time, even for one invoice, on every system (Windows included). Never replace it with a count or a summary, never retype or reformat it, never put it in a code block. Add the inline checklist reference after it when available. After a save, give verified counts and the folder and manifest paths.
-- Tool output is chat output. Never print raw Gmail results, candidate or bill arrays, raw bodies, MIME, file bytes or download links. `chat_list` is the only invoice list to show. Keep Gmail data inside the tool orchestration (Codex `functions.exec`) and in local JSON files; emit only progress counts and real blockers.
+- Tool output is chat output. Never print raw Gmail results, candidate or bill arrays, raw bodies, MIME, file bytes or download links. `chat_list` is the only invoice list to show. Keep Gmail data inside the tool calls and in local JSON files; emit only progress counts and real blockers.
 - If orchestration state is lost, reload the run file; do not rerun searches.
 
 ## What to say
@@ -50,11 +50,11 @@ Write for someone who is not technical. Use these messages for results and appro
 
 Never mention plugins, scripts, Visualize, JSON, MCP, metadata, payloads, sandbox or "approval review".
 
-**Save selected** sends `Save invoice review <run_id>, rows 1, 3, 4.` into the chat as the user's message (step 5). A typed "save", "yes", "ok" or "save all" with no such message means every row of the checklist. If Codex then needs the user's OK, ask the saving question above once. A "yes" to it is the approval; don't ask again.
+**Save selected** sends `Save invoice review <run_id>, rows 1, 3, 4.` into the chat as the user's message (step 5). A typed "save", "yes", "ok" or "save all" with no such message means every row of the checklist. If you then need the user's OK, ask the saving question above once. A "yes" to it is the approval; don't ask again.
 
 ## 1. Confirm Gmail
 
-Check that the built-in Gmail tools are available. If they are not, say: "Gmail isn't connected in Codex. Open **Plugins**, install or connect **Gmail**, then ask me again." and stop.
+Check that Gmail tools are available. If they are not, say: "Gmail isn't connected. In Claude, open **Settings → Connectors**, connect **Gmail**, then ask me again." and stop.
 
 Make one minimal Gmail search and note the connected account's address. If no account is connected, say so and stop.
 
@@ -63,7 +63,7 @@ Make one minimal Gmail search and note the connected account's address. If no ac
 Bills are business by default (`--category business`; business runs drop the user's personal vendors). Never ask business or personal; use `personal` only if the user asks for personal bills.
 
 - The period (accept "FY25", "last quarter" or dates; normalise to `YYYY-MM-DD`). Treat "all time" or "all the time" as `1970-01-01` to today and omit the Gmail `after:` filter.
-- Where to save, only if not settled in this chat: read `$CODEX_HOME/accounting-workspaces.json` (default `~/.codex`).
+- Where to save, only if not settled in this chat: run `<python> <plugin>/scripts/ledger/accounting_store.py workspaces`.
   - Workspaces listed: ask "Which workspace should I use?". Never ask for a separate save folder.
   - No workspaces: ask "Which folder should I save the invoices to?" and use the answer for this run.
 
@@ -121,7 +121,7 @@ The selection arrives as `Save invoice review <run_id>, rows …` (or the user t
    - Row with `attachments`: call `gmail_read_attachment` with that row's `messageId` and each attachment (ID or exact filename). Keep only `structuredContent.file_uri.download_url` and the filename.
    - Row with no attachments: read the message once (`gmail_read_email(format="full")`), take the `text/html` part (else `text/plain`) from the nested MIME parts. Never request raw format.
    - Build `[{"row": N, "attachments": [{"filename": "...", "downloadUrl": "..."}]}, {"row": M, "html": "..."}]` and write it to `<run folder>/items.json`. Fetch links just before saving: they expire.
-2. Run `<python> <plugin>/scripts/intake/email_invoices.py save <run folder>/run.json <run folder>/items.json`, then delete `items.json` (it holds temporary links). Downloads need internet; if Codex asks to allow network access for this command, approve that one command.
+2. Run `<python> <plugin>/scripts/intake/email_invoices.py save <run folder>/run.json <run folder>/items.json`, then delete `items.json` (it holds temporary links). Downloads need internet; if you are asked to allow network access for this command, approve that one command.
 3. Report from its JSON: `savedCount`, `failedCount`, `folderPath`, `manifestPath`, and each `failed` vendor and reason in plain words. Count files, not rows. Never report a failed item as saved.
 
 Attachments are saved as they came. Emails with no file are saved as `.html` pages with scripts and remote images blocked; extraction reads them like any other invoice.

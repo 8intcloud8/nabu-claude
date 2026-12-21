@@ -3,7 +3,7 @@
 Only a swap between accounts of the same kind (expense to expense, income to income) is
 saved straight from the table: it moves the amount to another account and leaves the GST
 treatment exactly as it was. Anything that could change GST or ownership (a new
-category for an unclassified row, business to personal, a linked payment) goes to Codex in
+category for an unclassified row, business to personal, a linked payment) goes to Claude in
 the chat, which works out the GST with its evidence.
 
 A posted journal is never edited: it is reversed and a corrected copy is posted, in one
@@ -131,12 +131,12 @@ def _check(kinds, old, new):
     if old == new:
         return "already in that category"
     if kinds.get(old) not in TABLE_KINDS or kinds[new] != kinds[old]:
-        return "this change can affect GST, so Codex should make it"
+        return "this change can affect GST, so Claude should make it"
     return None
 
 
 def apply(path, changes, connect, audit, post_journal):
-    """Save the table's category changes. Returns what was saved, what Codex must do and errors."""
+    """Save the table's category changes. Returns what was saved, what Claude must do and errors."""
     if not isinstance(changes, list) or not changes or len(changes) > MAX_CHANGES:
         raise ValueError(f"changes must be a list of 1 to {MAX_CHANGES} items")
     wanted = {}
@@ -153,9 +153,9 @@ def apply(path, changes, connect, audit, post_journal):
         kinds = context[0]
         for tid, new in wanted.items():
             how, old, ref = state(db, tid, context)
-            problem = "Codex should make this change" if how == "chat" else _check(kinds, old, new)
+            problem = "Claude should make this change" if how == "chat" else _check(kinds, old, new)
             if problem:
-                (chat if how == "chat" or "Codex" in problem else errors).append(
+                (chat if how == "chat" or "Claude" in problem else errors).append(
                     {"transaction_id": tid, "account": new, "why": problem})
             elif how == "journal":
                 reason = f"Category changed from {old} to {new} by the user in the BAS view"

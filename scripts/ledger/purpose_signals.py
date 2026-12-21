@@ -11,7 +11,7 @@ line is scored from evidence already in the workspace, strongest first:
 3. business account - the same payee is also paid from a business account (medium)
 4. merchant type    - what kind of merchant it is (medium; Shared means mixed use)
 
-Nothing here is saved or posted. The output is for Codex: confident suggestions are
+Nothing here is saved or posted. The output is for Claude: confident suggestions are
 shown to the user in one batch to OK, and only uncertain payees become questions.
 """
 

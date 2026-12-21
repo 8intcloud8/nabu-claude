@@ -1,6 +1,6 @@
 # Accounting period and memory workflow
 
-Codex is the agent executing tools; these Python helpers persist state and return next steps. They do not run an independent background worker. Use this workflow for a request to prepare or continue BAS/tax work.
+Claude is the agent executing tools; these Python helpers persist state and return next steps. They do not run an independent background worker. Use this workflow for a request to prepare or continue BAS/tax work.
 
 ## Workspace and period
 
@@ -22,4 +22,4 @@ Follow the loop in SKILL.md: run the skill for the first worker problem, re-read
 
 ## Handoff
 
-Say in a sentence or two what was done, link saved reports, and end with one question about the next piece of work. No completed/pending/blocked lists. Save a versioned handoff in `<workspace>/output/<local-date>/reports/`. On restart read persisted state and artifacts, not chat recollection. No claim of unattended work while Codex is not running.
+Say in a sentence or two what was done, link saved reports, and end with one question about the next piece of work. No completed/pending/blocked lists. Save a versioned handoff in `<workspace>/output/<local-date>/reports/`. On restart read persisted state and artifacts, not chat recollection. No claim of unattended work while Claude is not running.
