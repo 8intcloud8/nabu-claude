@@ -96,6 +96,8 @@ Whenever you show the user bank transactions (any list: "show me these", a payee
 
 ## How to answer
 
+The purpose step is shown as **Purpose first** says (summary table, then one button question per payee); the rules below are for the category and GST step.
+
 Keep replies short and easy to scan. Start with one line saying what was done, with counts and totals (for example "Classified 30 of 46 November transactions; 16 need you."). Then show everything the user must answer, check or provide as one table, never as paragraphs or a long numbered list:
 
 | # | Item | Amount (AUD) | Problem | What I need |
@@ -131,7 +133,12 @@ When a confirmed personal-card bank debit paid an already recognised purchase, u
 Before any category, GST or ATO lookup, run `suggest-purpose --start --end`. It covers every account: a business account's lines start as Business and payees that look personal or mixed are flagged; a personal card's lines start from the evidence below. It scores every undecided line from workspace evidence: a user-confirmed `supplier.<name>.purpose` fact in case memory (strong), a saved invoice or receipt for the same amount near the date from a matching supplier (strong, Business), how the same payee was decided before (strong), the same payee paid from a business account (medium), and the merchant type (medium; phone, internet, fuel, tolls, parking, rides, energy and electronics are Shared). Card repayments and transfers come back as Transfer. Results are grouped by payee: answer once per merchant, never once per charge.
 
 - Read every line's `signals` before acting; they are evidence, not a decision. Add your own evidence (invoice text, memory, Gmail results) where it changes the answer.
-- Show the user one message: high and medium suggestions as one table by payee (Business, Personal, Shared, Transfer) to OK in one reply, then the `ask` payees with your best answer. Shared payees need the business-use %, which only the user can give.
+- **Show it like this, and nothing else** (no browser page, no table of questions, no reply format to type):
+  1. One summary table, one row per purpose: Purpose | Lines | Money out | Biggest payees (top 3 with amounts). For example `Personal | 179 | $9,840 | Woolworths $1,210, Netflix $68, ...`.
+  2. One line: "Everything not asked below stays as shown. Say "show me the list" to see every line."
+  3. Ask the `ask` payees with the AskUserQuestion tool, one question per payee, at most 4 per call (more calls if needed). Each question names the payee, how many lines, the total and dates, and why it is asked, e.g. "Transport NSW: 3 trips, $53.80 in July. Work travel or personal?". Options: the suggested purpose first marked (Recommended), then the others (🟢 Business, 🟡 Shared, 🔴 Personal). For a Shared payee ask the business-use % instead: options 25%, 50%, 75%, 100% business (best guess first), description saying what it does to the GST claimed.
+  4. Last, one AskUserQuestion: "Keep everything else as shown?" with 🟢 Yes (Recommended) / 🟡 I want to change some (the user names them).
+  Questions that are not about purpose (a name mismatch on invoices, a missing receipt) wait for the category and GST step; never mix them in here. Open the browser table only when the user asks to see the lines.
 - After the OK, record each line as `how_to_record` says. **Personal on the business account** (`account_kind` business): save a proposal booked as owner money exactly as `how_to_record` says, with `gst.purpose` "Personal"; it needs no ATO source; include it in the same approval. Personal lines get no category, GST or ATO lookup.
 - Only then classify the Business and Shared lines (category, GST, ATO source). Business on a personal card: post the expense and GST with the credit to `business_funding_account` (900 Loan for a company, 881 Funds Introduced for a sole trader), never to 090 bank. Claim GST only with a tax invoice for purchases over $82.50 including GST, and only for the business share (ATO: https://www.ato.gov.au/businesses-and-organisations/gst-excise-and-indirect-taxes/gst/tax-invoices and https://www.ato.gov.au/businesses-and-organisations/gst-excise-and-indirect-taxes/gst/claiming-gst-credits; check they are current). Personal: `review-transaction-purpose` with outside_bas=true. Shared: allocate-running-costs with the user's %. When an already recognised purchase was paid with the card, use `link-supplier-payments` instead.
 - Save each merchant answer to case memory so the next period's history signal decides it without asking.
