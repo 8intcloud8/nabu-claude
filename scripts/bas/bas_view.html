@@ -144,6 +144,7 @@ function put(id,text){const n=$(id);if(last[id]!==undefined&&last[id]!==text){n.
 
 function draw(d){
   data=d;$('err').hidden=true;
+  if(d.rows){rows=d.rows;accounts=d.accounts||[];if(!$('tx').hidden)drawRows()}
   put('biz',d.business);put('title',`BAS ${month(d.start)} – ${month(d.end)}`);
   const left=days(d.due);$('due').className='chip'+(left<0?' late':left<=14?' warn':'');
   put('due',left<0?`Overdue ${-left} days`:left===0?'Due today':`Due in ${left} days`);
@@ -232,9 +233,13 @@ $('save').onclick=async()=>{
   const now=changed.filter(direct),later=changed.filter(r=>!direct(r));
   const btn=$('save');btn.disabled=true;btn.textContent='Saving…';const lines=[];let codex=later;
   try{
+    let r=null;
     if(now.length){
-      const r=await rpc('tools/call',{name:'save_transaction_edits',arguments:{...args,changes:now.map(r=>({transaction_id:r.ID,account:edits[r.ID]}))}});
-      if(r&&r.isError)throw new Error((r.content||[]).map(c=>c.text).join(' ')||'Not saved');
+      try{r=await rpc('tools/call',{name:'save_transaction_edits',arguments:{...args,changes:now.map(r=>({transaction_id:r.ID,account:edits[r.ID]}))}})}
+      catch{codex=codex.concat(now)}  // The host does not let the view save: Claude makes these changes instead.
+    }
+    if(r){
+      if(r.isError)throw new Error((r.content||[]).map(c=>c.text).join(' ')||'Not saved');
       const res=r.structuredContent||{saved:[],for_codex:[],errors:[]};
       if(res.saved.length)lines.push(`Saved ${res.saved.length}.`);
       const back=new Set(res.for_codex.map(c=>c.transaction_id));codex=codex.concat(now.filter(r=>back.has(r.ID)));
@@ -249,7 +254,7 @@ $('save').onclick=async()=>{
     }
   }catch(e){lines.push('Not saved: '+e.message)}
   btn.disabled=false;btn.textContent='Save';$('saveMsg').textContent=lines.join('\n');
-  rows=null;await loadRows();refresh();
+  drawRows();refresh();
 };
 function resize(){notify('ui/notifications/size-changed',{height:Math.ceil(document.documentElement.scrollHeight)})}
 new ResizeObserver(resize).observe(document.body);

@@ -105,6 +105,9 @@ def show_bas(args):
     data["files"] = {name: str(folder / file) for name, file in
                      (("dashboard", "Dashboard.html"), ("workbook", "BAS workbook.xlsx")) if (folder / file).exists()}
     data["workspace"] = str(db.parent.parent)
+    # Sent with the view itself: Claude does not let a widget call tools, so the
+    # Transactions tab cannot fetch them later.
+    data["rows"], data["accounts"] = transaction_data(db, start, end)
     labels = data["labels"]
     summary = (f"BAS {start} to {end}: amount to pay ${labels['9']:,} (G1 ${labels['G1']:,}, 1A ${labels['1A']:,}, "
                f"1B ${labels['1B']:,}, W2 ${labels.get('W2', 0):,}). Next: {data['next']['question']} "
@@ -112,15 +115,21 @@ def show_bas(args):
     return {"content": [{"type": "text", "text": summary}], "structuredContent": data}
 
 
-def transactions(args):
-    db = database(args.get("workspace"))
-    start, end = period(db, args)
+def transaction_data(db, start, end):
+    """Rows and the chart of accounts for the view's Transactions tab."""
     with closing(bas_dashboard.read_only(db)) as conn:
         rows = proposal_store.transaction_rows(conn, start, end)
         modes = transaction_edits.table_modes(conn, [row[0] for row in rows])
         chart_rows = transaction_edits.accounts(conn)
     headers = proposal_store.TRANSACTION_HEADERS
     items = [dict(zip(headers, row), Edit=modes[row[0]]["edit"], Code=modes[row[0]]["code"]) for row in rows]
+    return items, chart_rows
+
+
+def transactions(args):
+    db = database(args.get("workspace"))
+    start, end = period(db, args)
+    items, chart_rows = transaction_data(db, start, end)
     return {"content": [{"type": "text", "text": f"{len(items)} transactions"}],
             "structuredContent": {"start": start, "end": end, "rows": items, "accounts": chart_rows}}
 
