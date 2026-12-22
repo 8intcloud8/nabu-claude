@@ -173,6 +173,26 @@ class ExcludeFromBasTests(unittest.TestCase):
         self.assertNotEqual(invoice_review.write(self.db, "2026-07-01", "2026-09-30"), path)  # never overwrites
 
 
+    def test_bank_review_page_lists_period_transactions_with_what_to_do(self):
+        import csv as csvlib
+        from scripts.ledger.accounting_store import import_approved
+        from scripts.web import bank_review
+
+        source = self.root / "workspace/bankstatements/s.csv"
+        source.parent.mkdir(parents=True, exist_ok=True)
+        source.write_text("x")
+        import_approved(self.db, source, "cba-1", {"decision": "approved", "rows": [
+            {"date": "03/07/2026", "description": "Officeworks", "debit": "22.00"},
+            {"date": "03/10/2026", "description": "Later", "debit": "5.00"}]})
+        rows = list(csvlib.DictReader(bank_review.write(self.db, "2026-07-01", "2026-09-30").open()))
+        self.assertEqual(list(rows[0]), bank_review.COLUMNS)
+        mine = [r for r in rows if r["bank_account"] == "cba-1"]
+        self.assertEqual([(r["description"], r["money_out_cents"], r["status"]) for r in mine],
+                         [("Officeworks", "2200", "Not classified")])  # later date left out
+        self.assertEqual(mine[0]["review_action"], "Business, personal or shared?")
+        self.assertTrue(mine[0]["source_path"].startswith("documents/"))
+
+
 class RequestInputTests(unittest.TestCase):
     setUp = test_product.ProductTests.setUp
     tearDown = test_product.ProductTests.tearDown

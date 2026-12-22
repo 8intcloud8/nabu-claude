@@ -334,10 +334,11 @@ def main() -> None:
     review.add_argument("--port", type=int, default=0)
     review.add_argument("--start", help="Review period start; lets invoice rows be excluded")
     review.add_argument("--end", help="Review period end")
-    inv_review = sub.add_parser("invoice-review", help="Build and open the invoice review page for a period")
-    inv_review.add_argument("--start", required=True)
-    inv_review.add_argument("--end", required=True)
-    inv_review.add_argument("--port", type=int, default=0)
+    for name, what in (("invoice-review", "invoice"), ("bank-review", "bank statement")):
+        page = sub.add_parser(name, help=f"Build and open the {what} review page for a period")
+        page.add_argument("--start", required=True)
+        page.add_argument("--end", required=True)
+        page.add_argument("--port", type=int, default=0)
     claims = sub.add_parser("record-purchase")
     claims.add_argument("--request", type=Path, required=True)
     add_commands(sub)
@@ -367,12 +368,14 @@ def main() -> None:
             serve(args.csv, args.db.resolve().parent.parent, args.title, args.port,
                   args.start, args.end, args.db.resolve())
             return
-        if args.command == "invoice-review":
-            from scripts.web import invoice_review
+        if args.command in ("invoice-review", "bank-review"):
+            from scripts.web import bank_review, invoice_review
             from scripts.web.review_table import serve
 
-            csv_path = invoice_review.write(args.db, args.start, args.end)
-            serve(csv_path, args.db.resolve().parent.parent, f"Invoice review {args.start} to {args.end}",
+            invoices = args.command == "invoice-review"
+            csv_path = (invoice_review if invoices else bank_review).write(args.db, args.start, args.end)
+            title = "Invoice review" if invoices else "Bank statement review"
+            serve(csv_path, args.db.resolve().parent.parent, f"{title} {args.start} to {args.end}",
                   args.port, args.start, args.end, args.db.resolve())
             return
         if args.command == "record-purchase":
