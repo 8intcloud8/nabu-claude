@@ -93,6 +93,11 @@ CREATE TABLE IF NOT EXISTS invoice_approvals (
  start TEXT NOT NULL, end TEXT NOT NULL, approved INTEGER NOT NULL CHECK(approved IN (0,1)),
  reason TEXT NOT NULL, source_hash TEXT NOT NULL,
  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS purpose_choices (
+ id INTEGER PRIMARY KEY, transaction_id INTEGER NOT NULL REFERENCES transactions(id),
+ start TEXT NOT NULL, end TEXT NOT NULL,
+ purpose TEXT NOT NULL CHECK(purpose IN ('Business','Personal','Shared','')),
+ reason TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS reporting_scope (
  id INTEGER PRIMARY KEY CHECK(id=1), method TEXT NOT NULL, expected_accounts_json TEXT NOT NULL,
  evidence TEXT NOT NULL);
@@ -1019,6 +1024,7 @@ def state_digest(db):
         "invoice_roles",
         "document_dispositions",
         "invoice_approvals",
+        "purpose_choices",
         "reporting_scope",
         "reconciliation_evidence",
         "bas_applicability_events",
@@ -1130,6 +1136,44 @@ def approvals(db, start, end):
         (start, end, start, end),
     ).fetchall()
     return {row[0]: row[2] for row in rows if row[1]}
+
+
+def choose_purpose(path, payload, connect):
+    """The user says a bank line is Business, Personal or Shared ("" takes it back). Audited.
+
+    It is the user's instruction for classifying the line; nothing is posted until Claude saves it."""
+    ident = integer(payload.get("transaction_id"), "Transaction ID", True)
+    start, end = period(payload.get("start"), payload.get("end"))
+    purpose = payload.get("purpose")
+    if purpose not in ("Business", "Personal", "Shared", ""):
+        raise ValueError("purpose must be Business, Personal, Shared or empty")
+    reason = text(payload.get("reason"), "Purpose reason")
+    with closing(connect(path)) as db, db:
+        row = db.execute("SELECT date FROM transactions WHERE id=?", (ident,)).fetchone()
+        if row is None or not start <= row[0] <= end:
+            raise ValueError("Choose a bank transaction in this period")
+        db.execute("INSERT INTO purpose_choices(transaction_id,start,end,purpose,reason) VALUES (?,?,?,?,?)",
+                   (ident, start, end, purpose, reason))
+        audit(db, "review", "transaction", ident, None, payload, reason)
+    return {"transaction_id": ident, "purpose": purpose, "reason": reason}
+
+
+def purpose_choices(db, start, end):
+    """Purposes the user chose on the bank review page and has not taken back: {transaction_id: purpose}."""
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='purpose_choices'").fetchone():
+        return {}
+    rows = db.execute(
+        "SELECT c.transaction_id,c.purpose FROM purpose_choices c WHERE c.start=? AND c.end=? AND c.id=(SELECT max(x.id)"
+        " FROM purpose_choices x WHERE x.transaction_id=c.transaction_id AND x.start=? AND x.end=?)",
+        (start, end, start, end)).fetchall()
+    return {tid: purpose for tid, purpose in rows if purpose}
+
+
+def user_purposes(db, start, end):
+    """Lines the user sorted on the bank review page that are not posted yet: classify them that way."""
+    chosen = purpose_choices(db, start, end)
+    posted = {tid for (tid,) in db.execute("SELECT transaction_id FROM journals WHERE transaction_id IS NOT NULL")}
+    return [{"transaction_id": tid, "purpose": purpose} for tid, purpose in sorted(chosen.items()) if tid not in posted]
 
 
 def document_review(db, start, end):
@@ -1450,6 +1494,7 @@ def status_report(db, start, end):
         "problems": problems,
         "proposals_awaiting_approval": proposed,
         "unclassified_transactions": unclassified,
+        "user_purposes": user_purposes(db, start, end),
         "invoices_needing_review": unreviewed,
         "pending_gst": pending,
         "documents": documents,
@@ -1792,6 +1837,7 @@ def add_commands(sub):
         "configure-reporting",
         "review-document",
         "approve-document",
+        "choose-purpose",
         "save-bas-applicability",
         "save-bas-registrations",
         "complete-bas-task",
@@ -1845,6 +1891,7 @@ COMMANDS = {
     "configure-reporting",
     "review-document",
     "approve-document",
+    "choose-purpose",
     "save-bas-applicability",
     "save-bas-registrations",
     "complete-bas-task",
@@ -1979,6 +2026,7 @@ def dispatch(args, connect):
         "configure-reporting": configure_reporting,
         "review-document": dispose_document,
         "approve-document": approve_document,
+        "choose-purpose": choose_purpose,
         "setup-accounting": setup,
         "update-profile": update_profile,
         "correct-record": correct,

@@ -192,6 +192,30 @@ class ExcludeFromBasTests(unittest.TestCase):
         self.assertEqual(mine[0]["review_action"], "Business, personal or shared?")
         self.assertTrue(mine[0]["source_path"].startswith("documents/"))
 
+    def test_marking_a_bank_line_business_tells_claude_and_can_be_undone(self):
+        from scripts.ledger.accounting_store import import_approved
+        from scripts.web import bank_review
+        from scripts.web.review_table import choose, chosen_now, load_table
+
+        source = self.root / "workspace/bankstatements/s.csv"
+        source.parent.mkdir(parents=True, exist_ok=True)
+        source.write_text("x")
+        import_approved(self.db, source, "cba-1", {"decision": "approved", "rows": [
+            {"date": "03/07/2026", "description": "Officeworks", "debit": "22.00"}]})
+        table = load_table(bank_review.write(self.db, "2026-07-01", "2026-09-30"), self.root / "workspace")
+        table.update(db=str(self.db), purposes={"start": "2026-07-01", "end": "2026-09-30"},
+                     chosen=chosen_now(self.db, "2026-07-01", "2026-09-30"))
+        row = next(i for i, r in enumerate(table["rows"]) if r["values"]["description"] == "Officeworks")
+        tid = int(table["rows"][row]["values"]["transaction_id"])
+        with self.assertRaisesRegex(ValueError, "Business, Personal or Shared"):
+            choose(table, {"row": row, "purpose": "Holiday"})
+        choose(table, {"row": row, "purpose": "Business"})
+        self.assertIn({"transaction_id": tid, "purpose": "Business"}, self.review()["user_purposes"])
+        self.assertEqual(chosen_now(self.db, "2026-07-01", "2026-09-30")[str(tid)], "Business")
+        choose(table, {"row": row, "undo": True})
+        self.assertEqual(self.review()["user_purposes"], [])
+        self.assertEqual(chosen_now(self.db, "2026-07-01", "2026-09-30"), {})
+
 
 class RequestInputTests(unittest.TestCase):
     setUp = test_product.ProductTests.setUp
