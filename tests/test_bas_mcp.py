@@ -21,6 +21,23 @@ class BasMcpTests(unittest.TestCase):
     def call(self, method, params=None, ident=1):
         return bas_mcp.handle({"jsonrpc": "2.0", "id": ident, "method": method, "params": params or {}})
 
+    def test_show_transactions_renders_inside_the_chat(self):
+        tools = {t["name"]: t for t in self.call("tools/list")["result"]["tools"]}
+        uri = tools["show_transactions"]["_meta"]["ui"]["resourceUri"]
+        page = self.call("resources/read", {"uri": uri})["result"]["contents"][0]
+        self.assertEqual(page["mimeType"], "text/html;profile=mcp-app")
+        self.assertNotRegex(page["text"], r"\.innerHTML\s*=|insertAdjacentHTML|outerHTML")
+        workspace = str(self.db.parent.parent)
+        result = self.call("tools/call", {"name": "show_transactions", "arguments": {
+            "workspace": workspace, "start": "2026-07-01", "end": "2026-09-30"}})["result"]
+        data = result["structuredContent"]
+        self.assertTrue(data["rows"])
+        self.assertEqual({r["type"] for r in data["rows"]} - {"Bank", "Purchase invoice", "Sales invoice"}, set())
+        first = data["rows"][0]["id"]
+        only = self.call("tools/call", {"name": "show_transactions", "arguments": {
+            "workspace": workspace, "start": "2026-07-01", "end": "2026-09-30", "ids": str(first)}})["result"]
+        self.assertEqual([r["id"] for r in only["structuredContent"]["rows"]], [first])
+
     def test_show_bas_links_the_inline_view(self):
         tools = {t["name"]: t for t in self.call("tools/list")["result"]["tools"]}
         self.assertEqual(tools["show_bas"]["_meta"]["ui"]["resourceUri"], bas_mcp.UI_URI)

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Transactions</title>
+<style>
+:root{--bg:#fff;--card:#fff;--side:#f5f7f8;--ink:#101a24;--muted:#5d6b78;--faint:#8a97a3;--line:#e3e8ec;
+--accent:#0f7a63;--accent-ink:#fff;--accent-soft:#e5f4ef;--todo:#b26b00;--todo-soft:#fff4e0;--late:#b42318;--late-soft:#fdecea;
+--block:#6b7785;--block-soft:#e9edf0;--display:"Avenir Next","Segoe UI",system-ui,sans-serif;--body:-apple-system,"Segoe UI",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--bg:#131b23;--card:#172029;--side:#0f161d;--ink:#e8eef3;--muted:#9eadb9;--faint:#6e7f8d;--line:#263342;
+--accent:#3ccfa6;--accent-ink:#062018;--accent-soft:#103429;--todo:#f2b450;--todo-soft:#33260f;--late:#ff8a80;--late-soft:#3a1714;--block:#93a1ae;--block-soft:#1c2631}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#131b23;--card:#172029;--side:#0f161d;--ink:#e8eef3;--muted:#9eadb9;--faint:#6e7f8d;--line:#263342;
+--accent:#3ccfa6;--accent-ink:#062018;--accent-soft:#103429;--todo:#f2b450;--todo-soft:#33260f;--late:#ff8a80;--late-soft:#3a1714;--block:#93a1ae;--block-soft:#1c2631}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 var(--body)}
+main{padding:16px;display:grid;gap:12px}
+.eyebrow{font:700 11px var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--faint)}
+h1{margin:0;font:800 20px/1.2 var(--display);letter-spacing:-.02em}
+.note{color:var(--faint);font-size:12px;margin:0}
+.cards{display:flex;gap:8px;flex-wrap:wrap}
+.cards button{all:unset;cursor:pointer;border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--card);display:grid;min-width:120px}
+.cards button[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.cards b{font:800 20px/1.1 var(--display);font-variant-numeric:tabular-nums}
+.cards span{font-size:12px;color:var(--muted)}
+.cards button.need b{color:var(--todo)}
+input[type=search]{width:100%;font:inherit;padding:6px 10px;border-radius:9px;border:1px solid var(--line);background:var(--side);color:var(--ink)}
+.tablewrap{max-height:460px;overflow:auto;border:1px solid var(--line);border-radius:12px}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{position:sticky;top:0;background:var(--side);text-align:left;font-weight:700;color:var(--muted);padding:7px 8px;border-bottom:1px solid var(--line);cursor:pointer;white-space:nowrap}
+th.num{text-align:right}
+td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td.date{white-space:nowrap}
+tbody tr{cursor:pointer}tbody tr:hover td{background:var(--side)}
+tfoot td{position:sticky;bottom:0;background:var(--side);font-weight:700;border-top:1px solid var(--line)}
+.st{font:600 11px var(--body);padding:1px 7px;border-radius:99px;white-space:nowrap;background:var(--block-soft);color:var(--block)}
+.st.ok{background:var(--accent-soft);color:var(--accent)}.st.need{background:var(--todo-soft);color:var(--todo)}
+#err{color:var(--late)}
+</style></head><body>
+<main>
+  <div><div class="eyebrow" id="biz"></div><h1 id="title">Transactions</h1><p class="note" id="sub"></p></div>
+  <div class="cards" id="cards"></div>
+  <input type="search" id="q" placeholder="Search who, description or category" aria-label="Search">
+  <div class="tablewrap"><table><thead><tr id="head"></tr></thead><tbody id="rows"></tbody><tfoot id="foot"></tfoot></table></div>
+  <p class="note" id="hint">Click a row to ask Claude about it.</p>
+  <p class="note" id="err" hidden></p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const node=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n};
+const money=n=>n==null||n===''?'':(n<0?'-$':'$')+Math.abs(Number(n)).toLocaleString('en-AU',{minimumFractionDigits:2,maximumFractionDigits:2});
+const text=v=>String(v??'').replace(/^'(?=[=+\-@\t\r])/,'');
+const COLS=[['type','Type'],['date','Date'],['who','Account / supplier'],['description','Description'],['money_out','Out','num'],
+  ['money_in','In','num'],['gst','GST','num'],['purpose','Purpose'],['category','Category'],['status','Status']];
+const DONE=new Set(['Classified','Checked','Not for this BAS']);
+let rows=[],cols=[],filter='All',search='',sort=null;
+
+let nextId=1;const waiting=new Map();
+function rpc(method,params){const id=nextId++;window.parent.postMessage({jsonrpc:'2.0',id,method,params},'*');
+  return new Promise((ok,fail)=>{waiting.set(id,{ok,fail});setTimeout(()=>{if(waiting.delete(id))fail(new Error('No answer from Claude'))},30000)})}
+const notify=(method,params)=>window.parent.postMessage({jsonrpc:'2.0',method,params},'*');
+window.addEventListener('message',e=>{const m=e.data;if(!m||m.jsonrpc!=='2.0')return;
+  if(m.id!=null&&!m.method){const w=waiting.get(m.id);if(!w)return;waiting.delete(m.id);m.error?w.fail(new Error(m.error.message)):w.ok(m.result);return}
+  if(m.method==='ui/notifications/tool-result'){const r=m.params||{};if(r.isError)showError(r);else if(r.structuredContent)draw(r.structuredContent)}
+  else if(m.method==='ui/notifications/host-context-changed')theme(m.params);
+  if(m.id!=null&&m.method)window.parent.postMessage({jsonrpc:'2.0',id:m.id,result:{}},'*');
+});
+function theme(ctx){if(ctx&&ctx.theme)document.documentElement.dataset.theme=ctx.theme}
+function showError(r){$('err').textContent=(r.content||[]).map(c=>c.text).join(' ')||'Could not read the transactions.';$('err').hidden=false;resize()}
+async function say(t){try{await rpc('ui/message',{role:'user',content:[{type:'text',text:t}]})}catch{$('err').textContent='Type this in the chat: '+t;$('err').hidden=false}}
+function resize(){notify('ui/notifications/size-changed',{height:Math.ceil(document.documentElement.scrollHeight)})}
+new ResizeObserver(resize).observe(document.body);
+
+function draw(d){
+  rows=d.rows||[];$('biz').textContent=d.business||'';$('title').textContent=d.title||'Transactions';
+  $('sub').textContent=`${d.start} to ${d.end} · ${rows.length} line${rows.length===1?'':'s'}`;
+  cols=COLS.filter(([k])=>rows.some(r=>r[k]!=null&&r[k]!==''));
+  $('head').replaceChildren(...cols.map(([k,label,cls])=>{const th=node('th',cls,label);th.onclick=()=>{sort=sort&&sort[0]===k?[k,-sort[1]]:[k,1];drawTable()};return th}));
+  drawCards();drawTable();
+}
+function groups(){const g={'All':rows.length};for(const r of rows){const k=r.issues||'Done';g[k]=(g[k]||0)+1}return g}
+function drawCards(){const g=groups();if(!g[filter])filter='All';
+  $('cards').replaceChildren(...Object.entries(g).map(([k,n])=>{const b=node('button',k!=='All'&&k!=='Done'?'need':'');b.type='button';
+    b.setAttribute('aria-pressed',filter===k);b.append(node('b','',String(n)),node('span','',k==='All'?'All lines':k));
+    b.onclick=()=>{filter=k;drawCards();drawTable()};return b}))}
+function drawTable(){
+  const s=search.toLowerCase();
+  let shown=rows.filter(r=>(filter==='All'||(r.issues||'Done')===filter)&&(!s||[r.who,r.description,r.category].map(text).join(' ').toLowerCase().includes(s)));
+  if(sort){const [k,dir]=sort;shown=[...shown].sort((a,b)=>{const x=a[k]??'',y=b[k]??'';return (typeof x==='number'&&typeof y==='number'?x-y:String(x).localeCompare(String(y)))*dir})}
+  $('rows').replaceChildren(...shown.map(r=>{const tr=node('tr');tr.title='Ask Claude about this line';
+    for(const [k,,cls] of cols){const td=node('td',cls||(k==='date'?'date':''));
+      if(k==='status'){td.append(node('span','st '+(DONE.has(r.status)?'ok':r.issues?'need':''),text(r.status)))}
+      else td.textContent=cls==='num'?money(r[k]):text(r[k]);tr.append(td)}
+    tr.onclick=()=>say(`About ${text(r.type).toLowerCase()||'line'} on ${r.date} (${text(r.who)} ${text(r.description)}, ${money(r.money_out?-r.money_out:r.money_in)}): what is it and how is it treated?`);
+    return tr}));
+  const sum=k=>shown.reduce((t,r)=>t+(Number(r[k])||0),0);
+  const foot=node('tr');for(const [k,,cls] of cols){foot.append(node('td',cls||'',cls==='num'?money(sum(k)):(k===cols[0][0]?`Total (${shown.length})`:'')))}
+  $('foot').replaceChildren(foot);resize();
+}
+$('q').oninput=e=>{search=e.target.value;drawTable()};
+rpc('ui/initialize',{appInfo:{name:'transactions',version:'1.0.0'},appCapabilities:{},protocolVersion:'2026-01-26'})
+  .then(r=>{theme(r&&r.hostContext);notify('ui/notifications/initialized',{})}).catch(()=>{});
+</script></body></html>

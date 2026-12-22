@@ -170,7 +170,7 @@ def markdown(o):
         f"{o['invoices_needing_review']} need a check.",
         f"- Wages and tax withheld: {'saved' if o['wages_saved'] else 'not saved yet'}. "
         f"Files not imported: {files['bankstatements'] + files['invoices']}.", "",
-        "Every transaction and invoice is open in your browser: search, sort, and click a card to see "
+        "Every transaction and invoice is shown above: search, sort, and click a card to see "
         "what still needs you.", *(["", *("- " + line for line in o["missing"].values())] if o.get("missing") else [])])
 
 

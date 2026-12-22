@@ -81,7 +81,7 @@ Omit `--account` only when exporting all imported accounts intentionally. Use `s
 
 **6a. Hand off transaction review.** After faithful import, use classify-transactions to enrich the saved transactions and propose their categories. It owns business/private purpose, categories, GST proposals and applying the user's edits. Supply stable transaction IDs, complete source rows and validation results. Preserve every source transaction.
 
-**7. Report extraction and personal/business review results.** Report the following briefly in chat, and show the imported transactions in the browser table (see **Showing transactions**); keep chat to the key figures and necessary questions/blockers. The parent agent converts internal JSON into readable results:
+**7. Report extraction and personal/business review results.** Report the following briefly in chat, and show the imported transactions inside the chat (see **Showing transactions**); keep chat to the key figures and necessary questions/blockers. The parent agent converts internal JSON into readable results:
 
 - Folder processed (or filename for an explicitly requested single-file test).
 - Transaction date range and transaction count.
@@ -114,7 +114,7 @@ Use classify-transactions for proposals and applying the user's edits. Pass sour
 
 ## Showing transactions
 
-Whenever you show the user bank transactions (any list: "show me these", a payee group, the unclassified ones), run `export-transactions --start --end` with `--ids 12,15,...` for just those transactions (leave `--ids` out for the whole period). Run its `open_table` value exactly as given as a background command, read `review_url` from its first output line and open it in the browser (macOS `open "<review_url>"`, Windows `start "" "<review_url>"`): it shows each transaction's status (Classified, Proposed, Not classified), category and GST, with search and sorting. Add a short grouped summary in chat (count and total per payee group). The command also writes an Excel copy (`workbook`); link it only when the user asks for Excel. When the user asks to see transactions in chat (inline, "list them", "show me"), paste the command's `chat_table` exactly as returned, whatever the row count: do not retype it, reformat it, add columns or put it in a code block. Without such a request, never paste a table of more than 10 transactions in chat. For proposals the user wants to approve in Excel, use `export-proposals` instead: its Decision column can be applied back.
+Whenever you show the user bank transactions (any list: "show me these", a payee group, the unclassified ones), call the `show_transactions` tool (bas MCP server) with the workspace and period, and `ids` (comma separated) for just those transactions or a `title` such as "Telstra (3)". It shows the table inside the chat: purpose, category, GST, status and what still needs the user, with search and filters. Never open a browser page for transactions. After calling it, add at most a short grouped summary (count and total per payee group); never repeat the table. Only if `show_transactions` is unavailable, run `export-transactions --start --end [--ids ...]` and paste its `chat_table` exactly as returned. Excel only when the user asks: `export-transactions` writes it (`workbook`). For proposals the user wants to approve in Excel, use `export-proposals`: its Decision column can be applied back.
 
 ## How to answer
 

@@ -34,7 +34,7 @@ class DataOverviewTests(unittest.TestCase):
         self.assertEqual(result["transactions"], {"total": 0, "done": 0, "waiting_for_ok": 0, "to_sort": 0})
         self.assertEqual(result["invoices"]["sale"]["count"], 0)
         self.assertIn("Acme Pty Ltd", result["markdown"])
-        self.assertIn("open in your browser", result["markdown"])
+        self.assertIn("click a card", result["markdown"])
 
     def test_no_statements_or_invoices_tells_the_user_where_to_put_them(self):
         import shutil

@@ -31,6 +31,9 @@ PAGE = Path(__file__).with_name("bas_view.html")
 # The host caches the page by its address: a new address for each version of the page,
 # so an update is never shown through an old cached copy.
 UI_URI = "ui://bas/dashboard-%s.html" % hashlib.sha256(PAGE.read_bytes()).hexdigest()[:12]
+TABLE_PAGE = Path(__file__).with_name("table_view.html")
+TABLE_URI = "ui://bas/transactions-%s.html" % hashlib.sha256(TABLE_PAGE.read_bytes()).hexdigest()[:12]
+PAGES = {UI_URI: PAGE, TABLE_URI: TABLE_PAGE}
 PROTOCOL = "2025-06-18"
 WORKSPACE_ARG = {"type": "string", "description": "Workspace folder; omit for the one chosen in this chat"}
 PERIOD_ARGS = {
@@ -49,6 +52,20 @@ TOOLS = [
         "inputSchema": {"type": "object", "properties": {"workspace": WORKSPACE_ARG, **PERIOD_ARGS}},
         "annotations": READ_ONLY,
         "_meta": {"ui": {"resourceUri": UI_URI, "visibility": ["model", "app"]}, "ui/resourceUri": UI_URI},
+    },
+    {
+        "name": "show_transactions",
+        "title": "Show transactions",
+        "description": "Show bank transactions (and the period's invoices) as a table inside the chat, with "
+                       "purpose, category, GST and what still needs the user, search and filters. Use it "
+                       "whenever the user should see transactions; never open a browser page for them.",
+        "inputSchema": {"type": "object", "properties": {
+            "workspace": WORKSPACE_ARG, **PERIOD_ARGS,
+            "ids": {"type": "string", "description": "Only these transaction ids, comma separated"},
+            "invoices": {"type": "boolean", "description": "Include the period's invoices (default: only when no ids)"},
+            "title": {"type": "string", "description": "Heading, e.g. 'Telstra (3)'"}}},
+        "annotations": READ_ONLY,
+        "_meta": {"ui": {"resourceUri": TABLE_URI, "visibility": ["model", "app"]}, "ui/resourceUri": TABLE_URI},
     },
     {
         "name": "bas_transactions",
@@ -139,6 +156,46 @@ def transactions(args):
             "structuredContent": {"start": start, "end": end, "rows": items, "accounts": chart_rows}}
 
 
+ISSUES = {"Not classified": "Not sorted yet", "Proposed": "Waiting for your OK"}
+
+
+def money(value):
+    return None if value in (None, "") else round(float(value), 2)
+
+
+def show_transactions(args):
+    from scripts.ledger import data_overview
+
+    db = database(args.get("workspace"))
+    start, end = period(db, args)
+    ids = [int(x) for x in str(args.get("ids") or "").split(",") if x.strip()] or None
+    rows = []
+    with closing(bas_dashboard.read_only(db)) as conn:
+        business = (conn.execute("SELECT legal_name FROM workspace_profile WHERE id=1").fetchone() or [""])[0]
+        for tid, day, account, text, out, into, purpose, category, _rate, gst, _why, status in \
+                proposal_store.transaction_rows(conn, start, end, ids):
+            rows.append({"id": tid, "type": "Bank", "date": day, "who": account, "description": text,
+                         "money_out": money(out), "money_in": money(into), "gst": money(gst),
+                         "purpose": purpose or "", "category": category or "", "status": status,
+                         "issues": ISSUES.get(status, "")})
+        if args.get("invoices", ids is None):
+            for iid, day, who, number, role, total, gst, review, excluded, _path in \
+                    data_overview.invoice_rows(conn, start, end):
+                status = "Not for this BAS" if excluded else ("Checked" if review == "verified" else "Needs check")
+                amount = (total or 0) / 100
+                rows.append({"id": f"invoice-{iid}", "type": "Sales invoice" if role == "sale" else "Purchase invoice",
+                             "date": day or "", "who": who, "description": number,
+                             "money_out": None if role == "sale" else amount,
+                             "money_in": amount if role == "sale" else None,
+                             "gst": None if gst is None else gst / 100, "purpose": "", "category": "",
+                             "status": status, "issues": "Invoice needs a check" if status == "Needs check" else ""})
+    title = args.get("title") or ("Transactions" if ids else f"Transactions and invoices")
+    waiting = sum(1 for r in rows if r["issues"])
+    return {"content": [{"type": "text", "text": f"{len(rows)} lines shown inside the chat; {waiting} still need the user. "
+                                                 "Do not repeat the table."}],
+            "structuredContent": {"business": business, "title": title, "start": start, "end": end, "rows": rows}}
+
+
 def save_edits(args):
     from scripts.ledger import accounting_store
     from scripts.ledger import product_store
@@ -157,7 +214,7 @@ def save_edits(args):
     return {"content": [{"type": "text", "text": text}], "structuredContent": result}
 
 
-HANDLERS = {"show_bas": show_bas, "bas_transactions": transactions, "save_transaction_edits": save_edits}
+HANDLERS = {"show_bas": show_bas, "show_transactions": show_transactions, "bas_transactions": transactions, "save_transaction_edits": save_edits}
 
 
 def handle(message):
@@ -183,11 +240,13 @@ def handle(message):
             except Exception as error:  # noqa: BLE001 - a tool error, never a dead server
                 result = {"content": [{"type": "text", "text": f"{type(error).__name__}: {error}"}], "isError": True}
         elif method == "resources/list":
-            result = {"resources": [{"uri": UI_URI, "name": "BAS view", "mimeType": UI_MIME}]}
+            result = {"resources": [{"uri": UI_URI, "name": "BAS view", "mimeType": UI_MIME},
+                                    {"uri": TABLE_URI, "name": "Transactions", "mimeType": UI_MIME}]}
         elif method == "resources/read":
-            if params.get("uri") != UI_URI:
+            uri = params.get("uri")
+            if uri not in PAGES:
                 raise KeyError("Unknown resource")
-            result = {"contents": [{"uri": UI_URI, "mimeType": UI_MIME, "text": PAGE.read_text(encoding="utf-8"),
+            result = {"contents": [{"uri": uri, "mimeType": UI_MIME, "text": PAGES[uri].read_text(encoding="utf-8"),
                                     "_meta": {"ui": {"prefersBorder": True}}}]}
         elif method in ("resources/templates/list", "prompts/list"):
             result = {"resourceTemplates": []} if method.startswith("resources") else {"prompts": []}
