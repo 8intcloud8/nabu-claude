@@ -1103,6 +1103,39 @@ def dispose_document(path, payload, connect):
     return {"invoice_id": ident, "status": status, "review_after": review_after}
 
 
+# Exclusions that describe the document itself, not the period: they hold in every later BAS.
+LASTING_EXCLUSIONS = ("Private or personal", "Not an invoice", "Duplicate", "Zero amount")
+
+
+def carry_exclusions(path, start, end, connect):
+    """Copy the user's lasting exclusions from earlier periods into this one, so they are not asked again.
+
+    Only the latest decision per invoice counts, only while the invoice is unchanged, and never over a
+    decision already made for this period. Each copy is audited. Returns the invoice ids carried."""
+    start, end = period(start, end)
+    carried = []
+    with closing(connect(path)) as db, db:
+        db.row_factory = sqlite3.Row
+        rows = db.execute(
+            "SELECT d.* FROM document_dispositions d JOIN invoices i ON i.id=d.invoice_id"
+            " WHERE NOT (d.start=? AND d.end=?) AND d.status='excluded' AND d.source_hash=i.record_sha256"
+            " AND i.business_id=? AND d.id=(SELECT max(x.id) FROM document_dispositions x"
+            " WHERE x.invoice_id=d.invoice_id AND NOT (x.start=? AND x.end=?))"
+            " AND NOT EXISTS(SELECT 1 FROM document_dispositions y WHERE y.invoice_id=d.invoice_id AND y.start=? AND y.end=?)",
+            (start, end, profile(db)["business_id"], start, end, start, end)).fetchall()
+        for d in rows:
+            if not any(d["reason"].startswith(f"Excluded by the user: {r}") for r in LASTING_EXCLUSIONS):
+                continue
+            reason = f"Carried over from {d['start']} to {d['end']}: {d['reason']}"
+            db.execute(
+                "INSERT INTO document_dispositions(invoice_id,start,end,status,reason,source_hash) VALUES (?,?,?,?,?,?)",
+                (d["invoice_id"], start, end, "excluded", reason, d["source_hash"]))
+            audit(db, "review", "document", d["invoice_id"], None,
+                  {"invoice_id": d["invoice_id"], "start": start, "end": end, "status": "excluded"}, reason)
+            carried.append(d["invoice_id"])
+    return carried
+
+
 def approve_document(path, payload, connect):
     """The user approves an invoice for this BAS (or takes that back). Audited.
 

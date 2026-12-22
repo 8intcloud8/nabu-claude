@@ -134,6 +134,24 @@ class ExcludeFromBasTests(unittest.TestCase):
             exclude(dict(table, exclusion=None), {"row": 0, "reason": "Duplicate"})
 
 
+    def test_lasting_exclusions_carry_into_the_next_quarter(self):
+        from scripts.ledger.product_store import carry_exclusions
+        from scripts.web.review_table import exclude
+
+        self.importing("trip.pdf", currency="AUD", invoice_date="2026-08-01",
+                       issues=["No GST shown: confirm no GST credit, or get a tax invoice."])
+        self.importing("other.pdf", currency="AUD", invoice_date="2026-08-02",
+                       issues=["No GST shown: confirm no GST credit, or get a tax invoice."])
+        table = self.page_table()
+        exclude(table, {"row": 0, "reason": "Private or personal"})
+        carried = carry_exclusions(self.db, "2026-10-01", "2026-12-31", connect)
+        self.assertEqual(len(carried), 1)
+        q2 = report(self.db, "bas", "2026-10-01", "2026-12-31", connect)
+        doc = next(d for d in q2["documents"] if d["invoice_id"] == carried[0])
+        self.assertEqual(doc["status"], "excluded")
+        self.assertIn("Carried over", doc["reason"])
+        self.assertEqual(carry_exclusions(self.db, "2026-10-01", "2026-12-31", connect), [])  # once only
+
     def test_approving_tells_claude_to_claim_and_can_be_undone(self):
         from scripts.web.review_table import approve, exclude
 

@@ -60,6 +60,20 @@ class PurposeFirstTests(unittest.TestCase):
         left = purpose_signals.suggest(self.db, "2026-07-01", "2026-09-30", connect)["lines"]
         self.assertNotIn(1, {l["transaction_id"] for l in left})
 
+    def test_a_purpose_pressed_on_the_review_page_is_remembered_next_quarter(self):
+        from scripts.ledger.product_store import choose_purpose
+        choose_purpose(self.db, {"transaction_id": 3, "start": "2026-07-01", "end": "2026-09-30",
+                                 "purpose": "Personal", "reason": "The user marked it Personal on the review page"},
+                       connect)
+        root = Path(self.tmp.name)
+        (root / "bank2.csv").write_text("bank2")
+        import_approved(self.db, root / "bank2.csv", "business-1111", {"decision": "approved", "rows": [
+            {"date": "05/10/2026", "description": "XYZ CONSULTING SERVICES", "debit": "120.00"}]})
+        lines = purpose_signals.suggest(self.db, "2026-10-01", "2026-12-31", connect)["lines"]
+        line = next(l for l in lines if l["description"].startswith("XYZ"))
+        self.assertEqual(line["suggested"], "Personal")
+        self.assertIn("history", {s["signal"] for s in line["signals"]})
+
     def test_a_real_expense_still_needs_its_source(self):
         journal = {"date": "2026-07-02", "reference": "ow", "description": "Officeworks", "transaction_id": 2,
                    "lines": [{"account": "429", "debit_cents": 3636}, {"account": "820", "debit_cents": 364},
