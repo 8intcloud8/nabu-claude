@@ -85,7 +85,7 @@ class ExcludeFromBasTests(unittest.TestCase):
 
     def page_table(self):
         import csv as csvlib
-        from scripts.web.review_table import excluded_now, load_table, EXCLUDE_REASONS
+        from scripts.web.review_table import approved_now, excluded_now, load_table, EXCLUDE_REASONS
 
         invoice = read_invoices(self.db, "example", None)["invoices"][0]
         folder = self.root / "workspace/output/2026-11-15"
@@ -98,7 +98,8 @@ class ExcludeFromBasTests(unittest.TestCase):
         table = load_table(path, self.root / "workspace")
         table.update(db=str(self.db), exclusion={"start": "2026-07-01", "end": "2026-09-30",
                                                   "reasons": list(EXCLUDE_REASONS)},
-                     excluded=excluded_now(self.db, "2026-07-01", "2026-09-30"))
+                     excluded=excluded_now(self.db, "2026-07-01", "2026-09-30"),
+                     approved=approved_now(self.db, "2026-07-01", "2026-09-30"))
         return table
 
     def review(self):
@@ -131,6 +132,29 @@ class ExcludeFromBasTests(unittest.TestCase):
                 exclude(table, bad)
         with self.assertRaisesRegex(ValueError, "period"):
             exclude(dict(table, exclusion=None), {"row": 0, "reason": "Duplicate"})
+
+
+    def test_approving_tells_claude_to_claim_and_can_be_undone(self):
+        from scripts.web.review_table import approve, exclude
+
+        self.importing("tool.pdf", currency="AUD", issues=["Decide on GST and claim."])
+        table = self.page_table()
+        result = approve(table, {"row": 0})
+        self.assertTrue(result["approved"])
+        doc = self.review()["documents"][0]
+        self.assertTrue(doc["user_approved"])
+        self.assertIn("approved it for this BAS", doc["reason"])
+        self.assertEqual(self.review()["invoices_needing_review"], 1)  # counted only once its claim is posted
+        self.assertIn(str(result["invoice_id"]), self.page_table()["approved"])
+        approve(table, {"row": 0, "undo": True})
+        self.assertNotIn("user_approved", self.review()["documents"][0])
+        self.assertEqual(self.page_table()["approved"], {})
+
+        approve(table, {"row": 0})
+        exclude(table, {"row": 0, "reason": "Duplicate"})
+        self.assertEqual(self.page_table()["approved"], {})
+        with self.assertRaisesRegex(ValueError, "Put this invoice back"):
+            approve(table, {"row": 0})
 
 
 class RequestInputTests(unittest.TestCase):

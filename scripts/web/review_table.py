@@ -147,8 +147,48 @@ def exclude(table, request):
     if undo:
         table["excluded"].pop(invoice, None)
     else:
+        if invoice in table.get("approved", {}):
+            approve(table, {"row": index, "undo": True})
         table["excluded"][invoice] = text
     return {"invoice_id": int(invoice), "excluded": not undo, "reason": text}
+
+
+def approved_now(db_path, start, end):
+    """Invoices the user approved for this period: {invoice_id: reason}."""
+    from scripts.ledger.product_store import approvals
+    db = sqlite3.connect(f"{Path(db_path).resolve().as_uri()}?mode=ro", uri=True)
+    try:
+        has = db.execute("SELECT 1 FROM sqlite_master WHERE name='invoice_approvals'").fetchone()
+        return {str(k): v for k, v in approvals(db, start, end).items()} if has else {}
+    finally:
+        db.close()
+
+
+def approve(table, request):
+    """Approve one invoice row for this BAS, or undo it. Audited and reversible."""
+    from scripts.ledger.accounting_store import connect
+    from scripts.ledger.product_store import approve_document
+
+    period = table.get("exclusion")
+    if not period:
+        raise ValueError("Approving needs the review period; reopen the page from Claude")
+    index = request.get("row")
+    if type(index) is not int or not 0 <= index < len(table["rows"]):
+        raise ValueError("Unknown review row")
+    invoice = table["rows"][index]["values"].get("invoice_id", "")
+    if not invoice.isdigit():
+        raise ValueError("This row has no invoice to approve")
+    undo = request.get("undo") is True
+    if not undo and invoice in table["excluded"]:
+        raise ValueError("Put this invoice back before approving it")
+    text = "Approval taken back on the review page" if undo else "Approved for this BAS by the user on the review page"
+    approve_document(Path(table["db"]), {"invoice_id": int(invoice), "start": period["start"], "end": period["end"],
+                                         "approved": not undo, "reason": text}, connect)
+    if undo:
+        table["approved"].pop(invoice, None)
+    else:
+        table["approved"][invoice] = text
+    return {"invoice_id": int(invoice), "approved": not undo, "reason": text}
 
 
 def save_request(table, request):
@@ -302,11 +342,12 @@ def create_server(table, port=0):
             ):
                 self.send(403, '{"error":"Request origin rejected"}')
                 return
-            if self.path not in ("/requests", "/exclude"):
+            handlers = {"/requests": save_request, "/exclude": exclude, "/approve": approve}
+            if self.path not in handlers:
                 self.send(404, '{"error":"Not found"}')
                 return
             try:
-                handler = exclude if self.path == "/exclude" else save_request
+                handler = handlers[self.path]
                 result = handler(table, self.read_json(32000))
                 self.send(201, json.dumps(result))
             except (ValueError, TypeError, OSError) as exc:
@@ -322,7 +363,7 @@ def serve(csv_path, workspace, title=None, port=0, start=None, end=None, db=None
     if start and end and db and "invoice_id" in table["columns"]:
         # Invoice rows can be marked "not for this BAS" straight from the page.
         table.update(db=str(db), exclusion={"start": start, "end": end, "reasons": list(EXCLUDE_REASONS)},
-                     excluded=excluded_now(db, start, end))
+                     excluded=excluded_now(db, start, end), approved=approved_now(db, start, end))
     saved = {}
     if "invoice_id" in table["columns"] and "invoice_number" in table["columns"]:
         saved["saved_html"] = str(save_invoice_html(table))
@@ -350,7 +391,7 @@ HTML = r"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Accounting review</title>
 <style>
 :root{color-scheme:light dark;--bg:#f7f8fa;--panel:#fff;--text:#17212f;--muted:#566174;--line:#d8dfe8;--brand:#175b51;--soft:#e8f5ee;--warn:#fff3d2;--warntext:#714c00;--focus:#276add}*{box-sizing:border-box}body{margin:0;font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--bg);color:var(--text)}header,main{padding:24px;max-width:1600px;margin:auto}header{padding-bottom:16px}.eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--brand);font-weight:650}h1{margin:5px 0;font-size:25px;line-height:1.25;font-weight:650}.subtitle,.hint{color:var(--muted)}.summary{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}.chip{background:var(--panel);padding:6px 12px;border:1px solid var(--line);border-radius:999px}.chip.warn,.badge.warn{background:var(--warn);color:var(--warntext)}main{padding-top:0}.toolbar{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:8px 0 14px}label{display:block;font-weight:600;font-size:12px}input,select,textarea,button{font:inherit;color:inherit}input,select,textarea{border:1px solid var(--line);border-radius:7px;padding:9px 11px;background:var(--panel)}input[type=search]{min-width:260px}button,.source{border:1px solid var(--line);border-radius:6px;padding:7px 10px;background:var(--panel);cursor:pointer;white-space:nowrap}button:hover,.source:hover{background:var(--soft)}button:disabled{opacity:.5;cursor:default}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}.primary{background:var(--brand);color:#fff;border-color:var(--brand)}.table-wrap{overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--panel);max-height:68vh}table{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}th{position:sticky;top:0;background:var(--panel);z-index:1;border-bottom:1px solid var(--line);text-align:left;padding:0}th button{border:0;border-radius:0;text-align:left;width:100%;padding:13px 12px;background:transparent}td{padding:12px;border-bottom:1px solid var(--line);vertical-align:top;max-width:330px;min-width:115px;overflow-wrap:anywhere}tr:last-child td{border-bottom:0}tr:hover td{background:color-mix(in srgb,var(--soft) 35%,var(--panel))}.money{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.badge{display:inline-block;padding:3px 8px;border-radius:5px;background:var(--soft);white-space:normal}.unknown{color:var(--warntext);font-style:italic}.issue{color:var(--warntext);background:var(--warn);padding:4px 7px;border-radius:4px}.actions{min-width:180px;white-space:nowrap;position:sticky;right:0;background:var(--panel);box-shadow:-1px 0 var(--line)}.issue-cell{min-width:230px;max-width:320px}summary{cursor:pointer;color:var(--warntext)}details[open] summary{margin-bottom:8px}th:last-child{position:sticky;right:0;z-index:2;padding:12px;background:var(--panel)}footer{overflow-wrap:anywhere}.actions button{margin-right:5px}.source{color:var(--brand);text-decoration:none;display:inline-block}footer{margin-top:12px;color:var(--muted);font-size:12px}.status{margin-top:12px;padding:12px;border-radius:7px;background:var(--soft);overflow-wrap:anywhere}.status.error{background:var(--warn);color:var(--warntext)}dialog{width:min(540px,94vw);border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text);padding:24px}dialog::backdrop{background:#0007}dialog h2{margin-top:0;font-size:20px}dialog label{margin:14px 0 5px}dialog input,dialog textarea,dialog select{width:100%}dialog textarea{min-height:100px}.dialog-actions{display:flex;justify-content:end;gap:8px;margin-top:18px}.detail{max-height:130px;overflow:auto;padding:8px;background:var(--bg);border-radius:5px;white-space:pre-wrap}.pagination{display:flex;align-items:center;gap:12px;justify-content:space-between;margin-top:12px}.pagebuttons{display:flex;gap:8px}.hidden{display:none!important}@media(prefers-color-scheme:dark){:root{--bg:#11171d;--panel:#1a222c;--text:#e9edf2;--muted:#a9b5c6;--line:#384555;--brand:#80d4bc;--soft:#203c35;--warn:#3d321b;--warntext:#f1cf85;--focus:#8bb5ff}.primary{background:#24735e;color:#fff;border-color:#24735e}}@media(max-width:600px){header,main{padding:16px}main{padding-top:0}input[type=search]{min-width:0;width:100%}.toolbar label{flex:1}.table-wrap{max-height:65vh}}
-.groups{display:grid;gap:6px;margin:0 0 16px;max-width:900px}.groups-title{margin:0 0 4px;font-size:15px}.group{display:grid;grid-template-columns:70px minmax(0,1fr) minmax(0,auto);gap:12px;align-items:baseline;text-align:left;white-space:normal;width:100%;border-radius:10px;padding:10px 14px}.group strong{font-size:14px}.group span{font-size:14px}.group small{color:var(--muted);text-align:right}.group.on{border-color:var(--brand);background:var(--soft)}.group-clear{justify-self:start}@media(max-width:600px){.group{grid-template-columns:60px minmax(0,1fr)}.group small{grid-column:2;text-align:left}}.exclude-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}.exclude-bar button{padding:4px 9px;font-size:12px}.excluded-note{color:var(--muted);font-style:italic}</style></head><body>
+.groups{display:grid;gap:6px;margin:0 0 16px;max-width:900px}.groups-title{margin:0 0 4px;font-size:15px}.group{display:grid;grid-template-columns:70px minmax(0,1fr) minmax(0,auto);gap:12px;align-items:baseline;text-align:left;white-space:normal;width:100%;border-radius:10px;padding:10px 14px}.group strong{font-size:14px}.group span{font-size:14px}.group small{color:var(--muted);text-align:right}.group.on{border-color:var(--brand);background:var(--soft)}.group-clear{justify-self:start}@media(max-width:600px){.group{grid-template-columns:60px minmax(0,1fr)}.group small{grid-column:2;text-align:left}}.exclude-bar{display:flex;flex-direction:column;gap:6px;align-items:flex-start;margin:6px 0}.exclude-bar button{padding:4px 9px;font-size:12px}.excluded-note{color:var(--muted);font-style:italic}.exclude-bar button.approve{background:var(--brand);border-color:var(--brand);color:var(--panel)}.approved-note{color:var(--brand);font-weight:600}</style></head><body>
 <header><div class="eyebrow">Accounting · review</div><h1 id="title"></h1><div class="subtitle">Check documents, inspect issues and request corrections.</div><div class="summary"><span class="chip" id="count"></span><span class="chip warn" id="issues"></span><span class="chip" id="requests">0 requests saved this session</span></div></header>
 <main><section id="groups" class="groups hidden" aria-label="What needs you"></section><div class="__TOOLBAR_CLASS__"><label>Search<input id="search" type="search" placeholder="Supplier, description, invoice…"></label><label>Show<select id="filter" aria-label="Show"><option value="all">All rows</option><option value="issues">Rows with issues</option><option value="requested">Requests saved this session</option></select></label><label>Columns<select id="columns" aria-label="Columns"><option value="summary">Review columns</option><option value="all">All source columns</option></select></label></div>
 <div class="table-wrap"><table aria-label="Accounting review records"><thead id="head"></thead><tbody id="body"></tbody></table></div><div class="pagination"><span id="visible" aria-live="polite"></span><div class="pagebuttons"><button id="prev">Previous</button><button id="next">Next</button></div></div><div id="notice" role="status" aria-live="polite" class="status hidden"></div><footer>Amounts are displayed in the row’s currency. Unknown currency stays unknown. Saving a request does not change accounting records.<br>CSV export: <span id="filename"></span></footer></main>
@@ -375,7 +416,7 @@ if(table.columns.includes('invoice_number')){
 const sourceFields=new Set(['source','source_path','file','document_path','statement']);
 const label=key=>key==='issues'||key==='__review_task'?'What needs review':sourceFields.has(key)?'Document':key.replace(/_cents$/,'').replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase())+(key.endsWith('_cents')?' (amount)':'');
 function reviewTasks(row){const tasks=[];for(const key of ['issues','blockers']){const raw=row.values[key];if(!raw||raw==='[]')continue;try{const parsed=JSON.parse(raw);if(Array.isArray(parsed))tasks.push(...parsed.map(String));else tasks.push(raw)}catch{tasks.push(raw)}}if(!row.values.currency&&table.columns.includes('currency'))tasks.push('Confirm the invoice currency.');for(const [key,value] of Object.entries(row.values)){if(key.endsWith('_cents')&&!['claim_balance_cents','recorded_reimbursement_cents'].includes(key)&&!value)tasks.push('Check '+label(key).replace(' (amount)','').toLowerCase()+' against the original document.');}if(!tasks.length){if(/needs_review|unresolved/.test(row.values.review_status||row.values.status||''))tasks.push('Claude must identify the unresolved fields before asking you to approve.');if(row.values.gst_status==='pending')tasks.push('Resolve business-use evidence and GST entitlement before claiming a credit.');if(/provisional|user_stated/.test(row.values.allocation_status||''))tasks.push('Provide usage evidence supporting the business-use percentage.');if(row.values.automatically_confirmed==='False'||row.values.automatically_confirmed==='false')tasks.push('Confirm that this invoice and bank payment belong together.');if(row.values.status==='draft'&&!tasks.length)tasks.push('Draft result: resolve the supporting review tasks before approval.');}return [...new Set(tasks)]}
-const excludedReason=row=>table.excluded?table.excluded[row.values.invoice_id]:undefined;
+const excludedReason=row=>table.excluded?table.excluded[row.values.invoice_id]:undefined;const approvedReason=row=>table.approved?table.approved[row.values.invoice_id]:undefined;const showError=e=>{const n=$('notice');n.textContent=e.message;n.className='status error'};
 const warn=row=>!excludedReason(row)&&reviewTasks(row).length>0;
 // Rows with the same first issue need the same decision, so they are shown as one group.
 const groupOf=row=>{if(excludedReason(row))return 'Not for this BAS';const t=reviewTasks(row);return t.length?t[0].split(/[.;\n]/)[0].trim():null};
@@ -402,7 +443,7 @@ function invoiceAction(row, tasks) {
   return issue.length <= 65 ? issue : issue.slice(0, 62).replace(/\s+\S*$/, '') + '…';
 }
 function cell(row,key){const td=node('td');if(key==='issues'||key==='__review_task'){const tasks=reviewTasks(row);td.className='issue-cell';td.textContent=table.columns.includes('invoice_number')?invoiceAction(row,tasks):(tasks.length?tasks.join(' · '):clearMessage(row));if(tasks.length)td.classList.add('issue');if(offline&&!tasks.length)return td;const options=node('details');options.append(node('summary',offline?'Details':state.requested.has(row.index)?'Request saved · options':'Optional follow-up'));if(tasks.length&&table.columns.includes('invoice_number'))options.append(node('p',tasks.join(' · ')));if(!offline)for(const [action,title] of [['check','Ask for a check'],['correct','Suggest a corrected value']]){const button=node('button',title);button.onclick=()=>openRequest(row,action);options.append(button)}
-if(!offline&&table.exclusion&&row.values.invoice_id){const why=excludedReason(row),bar=node('div','','exclude-bar');if(why){bar.append(node('span',why,'excluded-note'));const undo=node('button','Put it back');undo.type='button';undo.onclick=()=>sendExclusion(row,{undo:true}).catch(e=>{const n=$('notice');n.textContent=e.message;n.className='status error'});bar.append(undo)}else{const out=node('button','Not for this BAS');out.type='button';out.onclick=()=>openExclude(row);bar.append(out)}td.append(bar)}
+if(!offline&&table.exclusion&&row.values.invoice_id){const why=excludedReason(row),bar=node('div','','exclude-bar');if(why){bar.append(node('span',why,'excluded-note'));const undo=node('button','Put it back');undo.type='button';undo.onclick=()=>sendExclusion(row,{undo:true}).catch(e=>{const n=$('notice');n.textContent=e.message;n.className='status error'});bar.append(undo)}else if(approvedReason(row)){bar.append(node('span','Approved for BAS','approved-note'));const undo=node('button','Undo');undo.type='button';undo.onclick=()=>sendApproval(row,{undo:true}).catch(showError);bar.append(undo)}else{const out=node('button','Not for this BAS');out.type='button';out.onclick=()=>openExclude(row);const ok=node('button','Approve for BAS','approve');ok.type='button';ok.onclick=()=>sendApproval(row,{}).catch(showError);bar.append(out,ok)}td.append(bar)}
 td.append(options);return td}const value=row.values[key];if(key.endsWith('_cents'))td.className='money';if(sourceFields.has(key)){if(table.links.includes(row.index+':'+key)){const a=node('a','Open document','source');a.href=offline?table.offlineSources[row.index+':'+key]:'/source?token='+encodeURIComponent(token)+'&id='+encodeURIComponent(row.index+':'+key);a.target='_blank';a.rel='noopener noreferrer';td.append(a)}else td.append(node('span',value?'Source unavailable':'Unknown','unknown'));return td}
 if(key==='reimbursement_status'&&row.values.purchase_workflow==='Expense claim'){
   td.append(node('span',value||'Unknown'));
@@ -430,7 +471,8 @@ function openRequest(row,action){state.selected=row;state.action=action;$('dialo
 $('field').onchange=updateCurrent;$('cancel').onclick=()=>$('dialog').close();$('form').onsubmit=async event=>{event.preventDefault();$('save').disabled=true;$('form-error').textContent='';try{const changes=state.action==='correct'?{[$('field').value]:proposedValue()}:{};const response=await fetch('/requests',{method:'POST',headers:{'Content-Type':'application/json','X-Review-Token':token},body:JSON.stringify({action:state.action,row:state.selected.index,reason:$('reason').value,changes})});const result=await response.json();if(!response.ok)throw new Error(result.error||'Request was not saved');state.requested.add(state.selected.index);state.saved++;$('requests').textContent=state.saved+' requests saved this session';$('notice').className='status';$('notice').textContent='Request saved. Ask Claude to review and apply it: '+result.saved_request;$('dialog').close();render()}catch(error){$('form-error').textContent=error.message}finally{$('save').disabled=false}};
 $('search').oninput=event=>{state.search=event.target.value.toLowerCase();state.page=0;render()};$('filter').onchange=event=>{state.filter=event.target.value;state.page=0;render()};$('columns').onchange=event=>{state.all=event.target.value==='all';render()};$('prev').onclick=()=>{state.page--;render()};$('next').onclick=()=>{state.page++;render()};
 function openExclude(row){state.selected=row;$('exclude-record').textContent=['supplier','contact','invoice_number','invoice_date','description'].filter(k=>row.values[k]).map(k=>label(k)+': '+row.values[k]).join('\n');$('exclude-reason').replaceChildren(...table.exclusion.reasons.map(r=>{const o=node('option',r);o.value=r;return o}));$('exclude-note').value='';$('exclude-error').textContent='';$('exclude').showModal()}
-async function sendExclusion(row,body){const response=await fetch('/exclude',{method:'POST',headers:{'Content-Type':'application/json','X-Review-Token':token},body:JSON.stringify({row:row.index,...body})});const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not save');if(data.excluded)table.excluded[row.values.invoice_id]=data.reason;else delete table.excluded[row.values.invoice_id];$('issues').textContent=table.rows.filter(warn).length+' rows need attention';drawGroups();render();return data}
+async function sendApproval(row,body){const response=await fetch('/approve',{method:'POST',headers:{'Content-Type':'application/json','X-Review-Token':token},body:JSON.stringify({row:row.index,...body})});const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not save');if(data.approved)table.approved[row.values.invoice_id]=data.reason;else delete table.approved[row.values.invoice_id];render();return data}
+async function sendExclusion(row,body){const response=await fetch('/exclude',{method:'POST',headers:{'Content-Type':'application/json','X-Review-Token':token},body:JSON.stringify({row:row.index,...body})});const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not save');if(data.excluded){table.excluded[row.values.invoice_id]=data.reason;if(table.approved)delete table.approved[row.values.invoice_id]}else delete table.excluded[row.values.invoice_id];$('issues').textContent=table.rows.filter(warn).length+' rows need attention';drawGroups();render();return data}
 $('exclude-cancel').onclick=()=>$('exclude').close();
 $('exclude-form').onsubmit=async event=>{event.preventDefault();$('exclude-save').disabled=true;try{await sendExclusion(state.selected,{reason:$('exclude-reason').value,note:$('exclude-note').value});$('exclude').close()}catch(error){$('exclude-error').textContent=error.message}finally{$('exclude-save').disabled=false}};
 drawGroups();render();

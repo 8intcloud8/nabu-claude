@@ -88,6 +88,11 @@ CREATE TABLE IF NOT EXISTS document_dispositions (
  start TEXT NOT NULL, end TEXT NOT NULL, status TEXT NOT NULL,
  reason TEXT NOT NULL, source_hash TEXT NOT NULL, review_after TEXT,
  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS invoice_approvals (
+ id INTEGER PRIMARY KEY, invoice_id INTEGER NOT NULL REFERENCES invoices(id),
+ start TEXT NOT NULL, end TEXT NOT NULL, approved INTEGER NOT NULL CHECK(approved IN (0,1)),
+ reason TEXT NOT NULL, source_hash TEXT NOT NULL,
+ created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS reporting_scope (
  id INTEGER PRIMARY KEY CHECK(id=1), method TEXT NOT NULL, expected_accounts_json TEXT NOT NULL,
  evidence TEXT NOT NULL);
@@ -1013,6 +1018,7 @@ def state_digest(db):
         "reconciliations",
         "invoice_roles",
         "document_dispositions",
+        "invoice_approvals",
         "reporting_scope",
         "reconciliation_evidence",
         "bas_applicability_events",
@@ -1091,8 +1097,44 @@ def dispose_document(path, payload, connect):
     return {"invoice_id": ident, "status": status, "review_after": review_after}
 
 
+def approve_document(path, payload, connect):
+    """The user approves an invoice for this BAS (or takes that back). Audited.
+
+    It is the user's instruction to claim it; the BAS counts it only once its
+    claim is posted, so the document stays open until then."""
+    ident = integer(payload.get("invoice_id"), "Invoice ID", True)
+    start, end = period(payload.get("start"), payload.get("end"))
+    approved = payload.get("approved")
+    if not isinstance(approved, bool):
+        raise ValueError("approved must be true or false")
+    reason = text(payload.get("reason"), "Approval reason")
+    with closing(connect(path)) as db, db:
+        db.row_factory = sqlite3.Row
+        inv = db.execute("SELECT * FROM invoices WHERE id=?", (ident,)).fetchone()
+        if inv is None or inv["business_id"] != profile(db)["business_id"]:
+            raise ValueError("Invoice missing or belongs to another business")
+        db.execute(
+            "INSERT INTO invoice_approvals(invoice_id,start,end,approved,reason,source_hash) VALUES (?,?,?,?,?,?)",
+            (ident, start, end, int(approved), reason, inv["record_sha256"]),
+        )
+        audit(db, "review", "document", ident, None, payload, reason)
+    return {"invoice_id": ident, "approved": approved, "reason": reason}
+
+
+def approvals(db, start, end):
+    """Invoices the user approved for this period and has not taken back: {id: reason}."""
+    rows = db.execute(
+        "SELECT a.invoice_id,a.approved,a.reason FROM invoice_approvals a JOIN invoices i ON i.id=a.invoice_id"
+        " WHERE a.start=? AND a.end=? AND a.source_hash=i.record_sha256 AND a.id=(SELECT max(x.id)"
+        " FROM invoice_approvals x WHERE x.invoice_id=a.invoice_id AND x.start=? AND x.end=?)",
+        (start, end, start, end),
+    ).fetchall()
+    return {row[0]: row[2] for row in rows if row[1]}
+
+
 def document_review(db, start, end):
     results = []
+    approved = approvals(db, start, end)
     for inv in db.execute(
         "SELECT * FROM invoices WHERE business_id=? ORDER BY invoice_date,id",
         (profile(db)["business_id"],),
@@ -1160,6 +1202,9 @@ def document_review(db, start, end):
         ).fetchone()
         if allocation_pending and status not in ("excluded", "deferred"):
             status, reason = "pending_gst", "Running-cost GST eligibility unresolved"
+        if inv["id"] in approved and status in ("unresolved", "pending_gst"):
+            reason = ("The user approved it for this BAS on the review page: post its claim "
+                      "(flag any missing evidence). Was: " + reason)
         role = db.execute(
             "SELECT role FROM invoice_roles WHERE invoice_id=?", (inv["id"],)
         ).fetchone()
@@ -1173,6 +1218,7 @@ def document_review(db, start, end):
                 "currency": inv["currency"],
                 "status": status,
                 "reason": reason,
+                **({"user_approved": True} if inv["id"] in approved else {}),
             }
         )
     return results
@@ -1615,6 +1661,7 @@ def report(path, kind, start, end, connect):
                     "currency",
                     "status",
                     "reason",
+                    "user_approved",
                 ],
             )
             writer.writeheader()
@@ -1744,6 +1791,7 @@ def add_commands(sub):
         "complete-step",
         "configure-reporting",
         "review-document",
+        "approve-document",
         "save-bas-applicability",
         "save-bas-registrations",
         "complete-bas-task",
@@ -1796,6 +1844,7 @@ COMMANDS = {
     "complete-step",
     "configure-reporting",
     "review-document",
+    "approve-document",
     "save-bas-applicability",
     "save-bas-registrations",
     "complete-bas-task",
@@ -1929,6 +1978,7 @@ def dispatch(args, connect):
     handlers = {
         "configure-reporting": configure_reporting,
         "review-document": dispose_document,
+        "approve-document": approve_document,
         "setup-accounting": setup,
         "update-profile": update_profile,
         "correct-record": correct,

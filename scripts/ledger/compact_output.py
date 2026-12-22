@@ -10,7 +10,7 @@ from collections import Counter
 COMMANDS = frozenset({"workflow-status", "prepare-bas", "tax-report"})
 SETTLED_DOCUMENTS = frozenset({"recognised", "excluded"})
 SETTLED_TOPICS = frozenset({"not_applicable", "review_completed"})
-DOCUMENT_FIELDS = ("invoice_id", "role", "invoice_date", "contact", "total_cents", "status", "reason")
+DOCUMENT_FIELDS = ("invoice_id", "role", "invoice_date", "contact", "total_cents", "status", "reason", "user_approved")
 TOPIC_FIELDS = ("topic_id", "answer", "status", "next_action")
 REASON_CHARS = 160
 FULL_HINT = "Summary only. Rerun with --full for every document, BAS topic and GST evidence row."
