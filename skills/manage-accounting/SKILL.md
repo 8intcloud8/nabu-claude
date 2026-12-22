@@ -93,7 +93,7 @@ On Windows, never run `python3`, `py` or `python` directly: they often cannot be
 
 The saved workflow covers: setup-accounting only when configuration is missing; search-email-invoices for requested collection; review-invoices for source housekeeping before imports when needed; extract-invoices and extract-bankstatements; allocate-running-costs and classify-transactions; match-payments and settlement classification; reconcile-accounts; prepare-bas-for-lodgement and/or prepare-tax-report according to the requested goal. Continue supported work and reuse saved answers/artifacts. Route mutations to the owning skill.
 
-Missing GST does not mean zero. Never count invoice plus its bank payment as two expenses. Bank transfers, director loans and repayments need explicit treatment.
+When the user tells you to claim something without an invoice, claim it now and let it be flagged "No invoice yet" (see classify-transactions, **The user's instruction wins**); never search for proof first unless the user asks. Missing GST does not mean zero. Never count invoice plus its bank payment as two expenses. Bank transfers, director loans and repayments need explicit treatment.
 
 After actual source/sales completeness checks and PAYG/tax-adjustment review, record the appropriate step with `complete-step --request <JSON>`, containing start, end, step and evidence. Allowed steps: source_completeness, sales_completeness, payg_review, tax_adjustments. Do not mark these complete merely to clear blockers. Data changes invalidate these review checkpoints automatically.
 
