@@ -147,6 +147,8 @@ def connect(path: Path) -> sqlite3.Connection:
             + payg_instalments.SCHEMA
             + fixed_assets.SCHEMA
         )
+        from scripts.ledger.product_store import migrate_purpose_choices
+        migrate_purpose_choices(db)
         chart.migrate(db)  # same transaction as the schema: all or nothing
         chart.ensure_accounts(db)
         db.execute(f"PRAGMA user_version={chart.VERSION}")

@@ -225,7 +225,7 @@ class ExcludeFromBasTests(unittest.TestCase):
                      chosen=chosen_now(self.db, "2026-07-01", "2026-09-30"))
         row = next(i for i, r in enumerate(table["rows"]) if r["values"]["description"] == "Officeworks")
         tid = int(table["rows"][row]["values"]["transaction_id"])
-        with self.assertRaisesRegex(ValueError, "Business, Personal or Shared"):
+        with self.assertRaisesRegex(ValueError, "Choose Business"):
             choose(table, {"row": row, "purpose": "Holiday"})
         choose(table, {"row": row, "purpose": "Business"})
         self.assertIn({"transaction_id": tid, "purpose": "Business"}, self.review()["user_purposes"])
@@ -233,6 +233,28 @@ class ExcludeFromBasTests(unittest.TestCase):
         choose(table, {"row": row, "undo": True})
         self.assertEqual(self.review()["user_purposes"], [])
         self.assertEqual(chosen_now(self.db, "2026-07-01", "2026-09-30"), {})
+        # Many rows at once, and Transfer as a choice
+        rows = [i for i, r in enumerate(table["rows"])][:2]
+        result = choose(table, {"rows": rows, "purpose": "Transfer"})
+        self.assertEqual(len(result["transaction_ids"]), 2)
+        self.assertEqual(set(chosen_now(self.db, "2026-07-01", "2026-09-30").values()), {"Transfer"})
+        with self.assertRaisesRegex(ValueError, "Each row once"):
+            choose(table, {"rows": [rows[0], rows[0]], "purpose": "Business"})
+        page = [r for r in bank_review.rows(self.db, "2026-07-01", "2026-09-30") if r["description"] == "Officeworks"][0]
+        self.assertEqual(page["bank_account"], "cba-1")  # too short to shorten
+        self.assertIn(page["suggested"], ("Business", "Personal", "Shared", "Transfer", ""))
+
+    def test_old_workspaces_accept_transfer_after_reopening(self):
+        import sqlite3
+        db = sqlite3.connect(self.db)
+        sql = db.execute("SELECT sql FROM sqlite_master WHERE name='purpose_choices'").fetchone()[0]
+        db.execute("DROP TABLE purpose_choices")
+        db.execute(sql.replace("'Shared','Transfer',''", "'Shared',''"))
+        db.commit(); db.close()
+        connect(self.db).close()
+        db = sqlite3.connect(self.db)
+        self.assertIn("'Transfer'", db.execute("SELECT sql FROM sqlite_master WHERE name='purpose_choices'").fetchone()[0])
+        db.close()
 
 
 class RequestInputTests(unittest.TestCase):

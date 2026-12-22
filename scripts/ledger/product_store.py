@@ -96,7 +96,7 @@ CREATE TABLE IF NOT EXISTS invoice_approvals (
 CREATE TABLE IF NOT EXISTS purpose_choices (
  id INTEGER PRIMARY KEY, transaction_id INTEGER NOT NULL REFERENCES transactions(id),
  start TEXT NOT NULL, end TEXT NOT NULL,
- purpose TEXT NOT NULL CHECK(purpose IN ('Business','Personal','Shared','')),
+ purpose TEXT NOT NULL CHECK(purpose IN ('Business','Personal','Shared','Transfer','')),
  reason TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS reporting_scope (
  id INTEGER PRIMARY KEY CHECK(id=1), method TEXT NOT NULL, expected_accounts_json TEXT NOT NULL,
@@ -1171,24 +1171,48 @@ def approvals(db, start, end):
     return {row[0]: row[2] for row in rows if row[1]}
 
 
-def choose_purpose(path, payload, connect):
-    """The user says a bank line is Business, Personal or Shared ("" takes it back). Audited.
+PURPOSE_CHOICES = ("Business", "Personal", "Shared", "Transfer")
 
-    It is the user's instruction for classifying the line; nothing is posted until Claude saves it."""
-    ident = integer(payload.get("transaction_id"), "Transaction ID", True)
+
+def migrate_purpose_choices(db):
+    """Workspaces made before Transfer was a choice get the wider check. Same transaction as the schema."""
+    row = db.execute("SELECT sql FROM sqlite_master WHERE name='purpose_choices'").fetchone()
+    if row and "'Transfer'" not in row[0]:
+        db.execute("ALTER TABLE purpose_choices RENAME TO purpose_choices_old")
+        db.execute(row[0].replace("'Shared',''", "'Shared','Transfer',''").replace(
+            "purpose_choices_old", "purpose_choices"))
+        db.execute("INSERT INTO purpose_choices SELECT * FROM purpose_choices_old")
+        db.execute("DROP TABLE purpose_choices_old")
+
+
+def choose_purpose(path, payload, connect):
+    """The user says bank lines are Business, Personal, Shared or Transfer ("" takes it back). Audited.
+
+    Takes one transaction_id or a list in transaction_ids. It is the user's instruction for
+    classifying the lines; nothing is posted until Claude saves it."""
+    ids = payload.get("transaction_ids")
+    if ids is None:
+        ids = [payload.get("transaction_id")]
+    if not isinstance(ids, list) or not ids or len(ids) > 5000:
+        raise ValueError("Give one transaction_id or a list in transaction_ids")
+    ids = [integer(i, "Transaction ID", True) for i in ids]
+    if len(set(ids)) != len(ids):
+        raise ValueError("Each transaction once")
     start, end = period(payload.get("start"), payload.get("end"))
     purpose = payload.get("purpose")
-    if purpose not in ("Business", "Personal", "Shared", ""):
-        raise ValueError("purpose must be Business, Personal, Shared or empty")
+    if purpose not in PURPOSE_CHOICES + ("",):
+        raise ValueError("purpose must be Business, Personal, Shared, Transfer or empty")
     reason = text(payload.get("reason"), "Purpose reason")
     with closing(connect(path)) as db, db:
-        row = db.execute("SELECT date FROM transactions WHERE id=?", (ident,)).fetchone()
-        if row is None or not start <= row[0] <= end:
-            raise ValueError("Choose a bank transaction in this period")
-        db.execute("INSERT INTO purpose_choices(transaction_id,start,end,purpose,reason) VALUES (?,?,?,?,?)",
-                   (ident, start, end, purpose, reason))
-        audit(db, "review", "transaction", ident, None, payload, reason)
-    return {"transaction_id": ident, "purpose": purpose, "reason": reason}
+        for ident in ids:
+            row = db.execute("SELECT date FROM transactions WHERE id=?", (ident,)).fetchone()
+            if row is None or not start <= row[0] <= end:
+                raise ValueError("Choose bank transactions in this period")
+            db.execute("INSERT INTO purpose_choices(transaction_id,start,end,purpose,reason) VALUES (?,?,?,?,?)",
+                       (ident, start, end, purpose, reason))
+            audit(db, "review", "transaction", ident, None, {**payload, "transaction_id": ident,
+                                                             "transaction_ids": None}, reason)
+    return {"transaction_ids": ids, "purpose": purpose, "reason": reason}
 
 
 def purpose_choices(db, start, end):
