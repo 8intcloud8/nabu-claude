@@ -78,24 +78,51 @@ Setup creates an accounting folder you choose:
 
 Claude can choose a skill from your request. To name one directly, say **Use Nabu’s Extract Bank Statements skill to extract my bank statements**. Each Nabu skill names itself in chat when it starts. You can use the same wording with any skill listed below.
 
+**Runs everything**
+
 | Skill | What it does |
 | --- | --- |
+| [`manage-accounting`](skills/manage-accounting/SKILL.md) | Runs your whole BAS or tax return in order, stopping only when it needs you. Say “manage my BAS”. |
 | [`how-to-do-bas-or-tax-return`](skills/how-to-do-bas-or-tax-return/SKILL.md) | New to this? Explains how BAS and tax returns work, step by step. |
-| [`setup-accounting`](skills/setup-accounting/SKILL.md) | Set up your accounting folder and business profile. |
-| [`manage-accounting`](skills/manage-accounting/SKILL.md) | Start or resume a BAS or tax return when you ask to “manage BAS” or “manage tax return”. |
-| [`extract-bankstatements`](skills/extract-bankstatements/SKILL.md) | Combine bank statements into a standard CSV and an Excel review workbook. |
-| [`search-email-invoices`](skills/search-email-invoices/SKILL.md) | Find bills and receipts in Gmail and save the documents you select. |
-| [`review-invoices`](skills/review-invoices/SKILL.md) | Review invoice folders for duplicates and suggest which evidence to keep. |
-| [`extract-invoices`](skills/extract-invoices/SKILL.md) | Import invoice and receipt details, including GST, into your local books. |
-| [`match-payments`](skills/match-payments/SKILL.md) | Suggest invoice matches for bank payments and save the matches you confirm. |
-| [`classify-transactions`](skills/classify-transactions/SKILL.md) | Propose the account and GST for each bank transaction; you approve. Missing invoices leave GST pending instead of stopping everything. |
-| [`allocate-running-costs`](skills/allocate-running-costs/SKILL.md) | Work out the business share of electricity, internet and phone costs. |
-| [`reconcile-accounts`](skills/reconcile-accounts/SKILL.md) | Check imported transactions against statement opening and closing balances. |
-| [`prepare-bas-for-lodgement`](skills/prepare-bas-for-lodgement/SKILL.md) | Final step: work out G1, 1A and 1B from approved transactions and flag missing evidence. |
-| [`prepare-tax-report`](skills/prepare-tax-report/SKILL.md) | Prepare a trial balance and income and expense workpaper for annual tax review. |
-| [`ato-docs`](skills/ato-docs/SKILL.md) | Find official ATO guidance for BAS, GST, deductions and income tax. |
-| [`upload-invoices-drive`](skills/upload-invoices-drive/SKILL.md) | Upload invoices and receipts to Google Drive and organise them by month. |
-| [`setup-xero-mcp`](skills/setup-xero-mcp/SKILL.md) | Connect Xero on this computer and check the sign-in. |
+
+**Setup**
+
+| Skill | What it does |
+| --- | --- |
+| [`setup-accounting`](skills/setup-accounting/SKILL.md) | Creates your accounting folder and saves the business details. |
+| [`setup-xero-mcp`](skills/setup-xero-mcp/SKILL.md) | Connects Xero on this computer and checks the sign-in. |
+
+**Getting documents**
+
+| Skill | What it does |
+| --- | --- |
+| [`extract-bankstatements`](skills/extract-bankstatements/SKILL.md) | Reads bank statements (CSV, Excel or PDF) into the books. |
+| [`extract-invoices`](skills/extract-invoices/SKILL.md) | Reads invoices, bills and receipts, including GST, into the books. |
+| [`search-email-invoices`](skills/search-email-invoices/SKILL.md) | Finds bills and receipts in Gmail and saves the ones you pick. |
+| [`review-invoices`](skills/review-invoices/SKILL.md) | Tidies invoice folders: duplicates and documents that aren’t needed. |
+| [`upload-invoices-drive`](skills/upload-invoices-drive/SKILL.md) | Uploads invoices and receipts to Google Drive, organised by month. |
+
+**Doing the work**
+
+| Skill | What it does |
+| --- | --- |
+| [`classify-transactions`](skills/classify-transactions/SKILL.md) | Marks each transaction business, personal or shared first, then proposes the category and GST; saved only when you approve. |
+| [`match-payments`](skills/match-payments/SKILL.md) | Links bank payments to their invoices. |
+| [`allocate-running-costs`](skills/allocate-running-costs/SKILL.md) | Works out the business share of home electricity, internet and phone. |
+| [`reconcile-accounts`](skills/reconcile-accounts/SKILL.md) | Checks the books against the statement opening and closing balances. |
+
+**Results**
+
+| Skill | What it does |
+| --- | --- |
+| [`prepare-bas-for-lodgement`](skills/prepare-bas-for-lodgement/SKILL.md) | The draft BAS (G1, 1A, 1B, W1–W5, 8A, 8B, 9) with anything still missing. |
+| [`prepare-tax-report`](skills/prepare-tax-report/SKILL.md) | The annual tax return workpaper. |
+
+**Reference**
+
+| Skill | What it does |
+| --- | --- |
+| [`ato-docs`](skills/ato-docs/SKILL.md) | Answers tax and GST questions from the ATO guides, with sources. |
 
 ## Update
 
