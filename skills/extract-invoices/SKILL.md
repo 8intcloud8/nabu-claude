@@ -129,7 +129,8 @@ A different export schema may have different columns without a new design.
 Always save a standalone HTML invoice review alongside the dated CSV under
 `<workspace>/output/YYYY-MM-DD/reports/`. The bundled review-table command
 saves it before opening the live server and returns `saved_html`. Verify that
-file exists and link it in the handoff, even when there are unresolved items.
+file exists. In the handoff, link the live `review_url` (where the buttons save); mention the saved
+copy only as a record, never as the page to act on.
 Regenerate it after corrections. The saved copy must open offline with its
 review rows and local document links. Keep previous snapshots.
 
