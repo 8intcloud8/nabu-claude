@@ -89,7 +89,8 @@ function drawTable(){
     for(const [k,,cls] of cols){const td=node('td',cls||(k==='date'?'date':''));
       if(k==='status'){td.append(node('span','st '+(DONE.has(r.status)?'ok':r.issues?'need':''),text(r.status)))}
       else td.textContent=cls==='num'?money(r[k]):text(r[k]);tr.append(td)}
-    tr.onclick=()=>say(`About ${text(r.type).toLowerCase()||'line'} on ${r.date} (${text(r.who)} ${text(r.description)}, ${money(r.money_out?-r.money_out:r.money_in)}): what is it and how is it treated?`);
+    // Only the id, date and amount go to the chat: descriptions are bank or supplier text, not the user's words.
+    tr.onclick=()=>{const id=String(r.id).startsWith('invoice-')?`invoice #${String(r.id).slice(8)}`:`bank transaction #${r.id}`;say(`About ${id} on ${r.date} (${money(r.money_out?-r.money_out:r.money_in)}): what is it and how is it treated?`)};
     return tr}));
   const sum=k=>shown.reduce((t,r)=>t+(Number(r[k])||0),0);
   const foot=node('tr');for(const [k,,cls] of cols){foot.append(node('td',cls||'',cls==='num'?money(sum(k)):(k===cols[0][0]?`Total (${shown.length})`:'')))}

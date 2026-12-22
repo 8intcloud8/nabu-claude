@@ -158,8 +158,8 @@ function draw(d){
     .map(([k,v,label,status])=>{const b=node('button');b.type='button';b.append(node('em',k),node('b','',v.toLocaleString('en-AU')),label);b.onclick=()=>{filter=status;tab('tx')};return b}));
   const all=[...new Set(d.todo)],todo=all.filter(x=>x!==d.next.detail&&x!==d.next.question);
   $('todoCard').hidden=all.length>0&&!todo.length;
-  $('todo').replaceChildren(...(todo.length?todo:['Nothing left. Ready for the BAS draft.']).map(x=>{const li=node('li');li.append(node('span','',x));
-    if(todo.length){const b=node('button','act','Fix');b.type='button';b.onclick=()=>say(`Sort this out for my BAS ${d.start} to ${d.end}: ${x}`);li.append(b)}return li}));
+  $('todo').replaceChildren(...(todo.length?todo:['Nothing left. Ready for the BAS draft.']).map((x,i)=>{const li=node('li');li.append(node('span','',x));
+    if(todo.length){const b=node('button','act','Fix');b.type='button';b.onclick=()=>say(`Sort out item ${i+1} of the "Still to do" list on my BAS ${d.start} to ${d.end}.`);li.append(b)}return li}));
   put('updated','Updated '+new Date(d.read_at).toLocaleTimeString('en-AU',{hour:'numeric',minute:'2-digit'}));
   $('workbook').hidden=!(d.files&&d.files.workbook);
   resize();
@@ -192,7 +192,8 @@ function drawTable(){
     const st=node('td');st.append(node('span','st',r.Status));
     tr.append(node('td','',r.Date),node('td','',text(r.Description)||text(r.Reference)),node('td','',r.Treatment),st,
       node('td','num',dollars(r.Gross)),node('td','num',dollars(r.GST)),node('td','num',dollars(r.G1)),node('td','num',dollars(r['1A'])),node('td','num',dollars(r['1B'])));
-    tr.onclick=()=>say(`About the GST line on ${r.Date} (${text(r.Description)||text(r.Reference)}, ${dollars(r.Gross)}, GST ${dollars(r.GST)}, ${r.Status}): why is it treated this way on my BAS?`);
+    // Only date and amounts go to the chat: descriptions are bank or supplier text, not the user's words.
+    tr.onclick=()=>say(`About the GST line on ${r.Date} for ${dollars(r.Gross)} (GST ${dollars(r.GST)}, ${r.Status}): why is it treated this way on my BAS?`);
     return tr}));
   const sum=k=>shown.reduce((t,r)=>t+(Number(r[k])||0),0);
   const foot=node('tr');foot.append(node('td','',''),node('td','',`Total (${shown.length})`),node('td'),node('td'),node('td'),

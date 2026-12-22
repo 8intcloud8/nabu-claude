@@ -133,7 +133,9 @@ def show_bas(args):
     labels = data["labels"]
     summary = (f"BAS {start} to {end}: amount to pay ${labels['9']:,} (G1 ${labels['G1']:,}, 1A ${labels['1A']:,}, "
                f"1B ${labels['1B']:,}, W2 ${labels.get('W2', 0):,}). Next: {data['next']['question']} "
-               "The view is shown to the user inline; do not repeat its numbers.")
+               "The view is shown to the user inline; do not repeat its numbers."
+               + ("" if not data.get("todo") else " Still to do (numbered as in the view): "
+                  + " ".join(f"{n}) {item}" for n, item in enumerate(data["todo"], 1))))
     return {"content": [{"type": "text", "text": summary}], "structuredContent": data}
 
 
