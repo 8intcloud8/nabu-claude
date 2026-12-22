@@ -1,11 +1,15 @@
 """Claude Code hook: every reply in an accounting workspace opens with the progress line.
 
+Only during a full BAS or tax run (manage-accounting): a single skill ("classify my transactions")
+gets no BAS progress line and is never sent back for one.
+
 `prompt` (UserPromptSubmit) puts the current line in front of the agent before it answers.
 `stop` (Stop) checks the reply; when it does not open with the line, it sends the agent back
 once to write a short closing message that does. Outside a workspace, both do nothing.
 """
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -57,7 +61,24 @@ def opens_with_line(texts):
     return bool(texts) and any(t.lstrip().startswith(MARK) for t in (texts[0], texts[-1]))
 
 
+FULL_RUN = re.compile(r"\bmanage\b|\b(continue|resume|start|prepare|do)\b[^.?!]{0,20}\b(bas|tax return)\b", re.I)
+
+
+def full_run(event):
+    """True once this chat runs the whole BAS or tax return: the user asked for it, or the
+    manage-accounting skill was loaded in this chat."""
+    if FULL_RUN.search(str(event.get("prompt") or "")):
+        return True
+    path = event.get("transcript_path")
+    try:
+        return bool(path) and "skills/manage-accounting" in Path(path).read_text(encoding="utf-8")
+    except OSError:
+        return False
+
+
 def on_prompt(event, db):
+    if not full_run(event):
+        return
     line = progress_line(db)
     if line:
         print(f"Start your reply with this line, word for word, on its own line: {line}\n"
@@ -66,8 +87,8 @@ def on_prompt(event, db):
 
 
 def on_stop(event, db):
-    if event.get("stop_hook_active"):
-        return  # Sent back once already: never loop.
+    if event.get("stop_hook_active") or not full_run(event):
+        return  # Sent back once already (never loop), or a single skill: no BAS line.
     last = event.get("last_assistant_message")
     texts = [last] if isinstance(last, str) and last.strip() else []
     if event.get("transcript_path") and Path(event["transcript_path"]).is_file():

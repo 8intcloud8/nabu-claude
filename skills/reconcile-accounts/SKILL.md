@@ -7,6 +7,10 @@ description: "Check that imported bank transactions add up from each statement's
 
 After loading these instructions and before doing this work, say in chat: “I’m using Nabu’s Reconcile Accounts skill.” Use this as the opening update for a direct request. Within a longer workflow, include it in the progress update for this step. Say it once per request when this skill is actually used. If a worker runs it, the coordinator gives the update.
 
+## Do only what was asked
+
+When the user asks for this skill's task directly (not through manage-accounting), do only this task. Never start another skill on your own (matching, classifying, reconciling, the BAS) and never open the reply with the BAS progress line (📍 Step …). When it is done, say what was done and, in one line, the usual next step ("Next would be matching payments: say the word."), then stop.
+
 ## Shared case memory
 
 When working in a selected accounting workspace, use `../manage-accounting/references/case-workflow.md` memory workflow to recall applicable entity/period facts before asking questions. Persist explicit new facts and corrections through its memory helper, read them back, and return evidence to the coordinator. Resolve conflicts with operational profile/allocation records through their owning skill; memory does not authorize posting or establish tax entitlement. If the coordinator is unavailable, disclose memory persistence as unavailable rather than claiming information was saved.

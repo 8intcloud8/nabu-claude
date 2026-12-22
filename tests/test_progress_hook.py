@@ -15,9 +15,14 @@ from scripts.agent import progress_hook
 LINE = "📍 Step 4/7 Transactions · 3 transactions to sort"
 
 
-def transcript(folder, *texts):
+MANAGE = "Base directory for this skill: /plugin/skills/manage-accounting"
+
+
+def transcript(folder, *texts, full_run=True):
     path = Path(folder) / "t.jsonl"
-    rows = [{"type": "user", "message": {"content": "hi"}}]
+    rows = [{"type": "user", "message": {"content": "manage my BAS"}}]
+    if full_run:
+        rows.append({"type": "user", "message": {"content": [{"type": "text", "text": MANAGE}]}})
     rows += [{"type": "assistant", "message": {"content": [{"type": "text", "text": t}]}} for t in texts]
     path.write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
     return str(path)
@@ -46,7 +51,20 @@ class ProgressHookTests(unittest.TestCase):
 
     def test_prompt_gives_the_line(self):
         with patch("builtins.print") as out:
-            progress_hook.on_prompt({}, self.db)
+            progress_hook.on_prompt({"prompt": "Manage my BAS"}, self.db)
+        self.assertIn(LINE, out.call_args.args[0])
+
+    def test_single_skill_gets_no_bas_progress_line(self):
+        path = transcript(self.dir.name, "Done.", full_run=False)
+        with patch("builtins.print") as out:
+            progress_hook.on_prompt({"prompt": "Classify my bank transactions", "transcript_path": path}, self.db)
+        out.assert_not_called()
+        self.assertEqual(self.stop(transcript_path=path), [])
+
+    def test_prompt_during_a_full_run_gives_the_line(self):
+        path = transcript(self.dir.name, "Done.")
+        with patch("builtins.print") as out:
+            progress_hook.on_prompt({"prompt": "Business", "transcript_path": path}, self.db)
         self.assertIn(LINE, out.call_args.args[0])
 
     def test_reply_without_line_is_sent_back_with_it(self):
