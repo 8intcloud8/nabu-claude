@@ -194,6 +194,16 @@ def approve(table, request):
 PURPOSES = ("Business", "Personal", "Shared", "Transfer")
 
 
+def defaulted_now(db_path, start, end):
+    """Lines whose purpose is still Nabu's default: [transaction_id]."""
+    from scripts.ledger.product_store import purpose_defaults
+    db = sqlite3.connect(f"{Path(db_path).resolve().as_uri()}?mode=ro", uri=True)
+    try:
+        return sorted(str(t) for t in purpose_defaults(db, start, end))
+    finally:
+        db.close()
+
+
 def chosen_now(db_path, start, end):
     """Bank lines the user sorted on this page for this period: {transaction_id: purpose}."""
     from scripts.ledger.product_store import purpose_choices
@@ -233,6 +243,8 @@ def choose(table, request):
     choose_purpose(Path(table["db"]), {"transaction_ids": [int(t) for t in ids], "start": period["start"],
                                       "end": period["end"], "purpose": purpose, "reason": text}, connect)
     for tid in ids:
+        if tid in table.get("defaulted", []):
+            table["defaulted"].remove(tid)
         if undo:
             table["chosen"].pop(tid, None)
         else:
@@ -415,7 +427,8 @@ def serve(csv_path, workspace, title=None, port=0, start=None, end=None, db=None
                      excluded=excluded_now(db, start, end), approved=approved_now(db, start, end))
     if start and end and db and "transaction_id" in table["columns"]:
         # Bank rows can be sorted Business / Personal / Shared straight from the page.
-        table.update(db=str(db), purposes={"start": start, "end": end}, chosen=chosen_now(db, start, end))
+        table.update(db=str(db), purposes={"start": start, "end": end}, chosen=chosen_now(db, start, end),
+                     defaulted=defaulted_now(db, start, end))
     saved = {}
     if "invoice_id" in table["columns"] and "invoice_number" in table["columns"]:
         saved["saved_html"] = str(save_invoice_html(table))
@@ -474,9 +487,14 @@ const excludedReason=row=>table.excluded?table.excluded[row.values.invoice_id]:u
 const bank=table.columns.includes('transaction_id')&&table.columns.includes('suggested');const PURPOSE_LIST=['Business','Personal','Shared','Transfer'];
 const needsSort=row=>bank&&!chosenPurpose(row)&&['Not classified','Proposed'].includes(row.values.status);
 const suggestionOf=row=>PURPOSE_LIST.includes(row.values.suggested)?row.values.suggested:'';
+const isDefault=row=>(table.defaulted||[]).includes(row.values.transaction_id);
 const samePayee=row=>row.values.payee?table.rows.filter(r=>r.values.payee===row.values.payee&&needsSort(r)):[row];
 function purposeBar(row,picked){const bar=node('div','','exclude-bar purpose-bar');
-  if(picked){const undo=node('button','Change');undo.type='button';undo.onclick=live(()=>sendPurpose(row,{undo:true}).catch(showError));bar.append(undo);return bar}
+  if(picked){const same=row.values.payee?table.rows.filter(r=>r.values.payee===row.values.payee&&chosenPurpose(r)===picked):[row];let all=null;
+    const or=node('div','','purpose-or');or.append(node('span','Change to:'));
+    for(const p of PURPOSE_LIST.filter(p=>p!==picked)){const b=node('button',p,'link');b.type='button';b.onclick=live(()=>sendPurpose(all&&all.checked?same:row,{purpose:p}).catch(showError));or.append(b)}
+    bar.append(or);if(same.length>1){const lab=node('label','','payee-all');all=node('input');all.type='checkbox';all.checked=true;lab.append(all,document.createTextNode(' All '+same.length+' '+picked.toLowerCase()+' lines from this payee'));bar.append(lab)}
+    return bar}
   const hint=suggestionOf(row),same=samePayee(row);let all=null;
   const rows=()=>all&&all.checked?same:row,count=()=>all&&all.checked?' ('+same.length+' lines)':'';
   const pick=p=>live(()=>sendPurpose(rows(),{purpose:p}).catch(showError));
@@ -490,16 +508,16 @@ function purposeBar(row,picked){const bar=node('div','','exclude-bar purpose-bar
 const fmt=c=>'$'+(Number(c||0)/100).toLocaleString('en-AU',{minimumFractionDigits:2,maximumFractionDigits:2});
 function refreshBank(){if(!bank)return;const todo=table.rows.filter(needsSort).length,sorted=table.rows.filter(r=>chosenPurpose(r)).length;
   $('count').textContent=table.rows.length+' lines';$('issues').textContent=todo?todo+' to sort':'All sorted';$('issues').classList.toggle('warn',todo>0);
-  const prog=$('progress');prog.textContent=sorted+' sorted by you';
+  const prog=$('progress'),byNabu=table.rows.filter(r=>chosenPurpose(r)&&isDefault(r)).length;prog.textContent=byNabu+' set by Nabu · '+(sorted-byNabu)+' by you';
   const sure=table.rows.filter(r=>needsSort(r)&&r.values.confidence==='high'&&suggestionOf(r));const btn=$('accept-sure');btn.hidden=!sure.length||offline;btn.textContent='Accept '+sure.length+' sure suggestion'+(sure.length===1?'':'s');btn.onclick=live(async()=>{try{for(const p of PURPOSE_LIST){const g=sure.filter(r=>suggestionOf(r)===p);if(g.length)await sendPurpose(g,{purpose:p})}}catch(e){showError(e)}});
   const totals=new Map();for(const r of table.rows){const k=r.values.bank_account||'Account';const t=totals.get(k)||{n:0,out:0,into:0};t.n++;t.out+=Number(r.values.money_out_cents||0);t.into+=Number(r.values.money_in_cents||0);totals.set(k,t)}
   $('totals').replaceChildren(...[...totals].map(([k,t])=>{const d=node('div','','total');d.append(node('strong',k),node('span',t.n+' lines'),node('span','Out '+fmt(t.out)),node('span','In '+fmt(t.into)));return d}))}const live=fn=>offline?()=>{const n=$('notice');n.textContent='This is a saved copy. Ask Claude to open this review again to save choices.';n.className='status error';n.scrollIntoView({block:"nearest"})}:fn;const approvedReason=row=>table.approved?table.approved[row.values.invoice_id]:undefined;const showError=e=>{const n=$('notice');n.textContent=e.message;n.className='status error'};
 const warn=row=>!excludedReason(row)&&!chosenPurpose(row)&&reviewTasks(row).length>0;
 // Rows with the same first issue need the same decision, so they are shown as one group.
-const groupOf=row=>{if(excludedReason(row))return 'Not for this BAS';if(chosenPurpose(row))return 'Sorted by you';if(bank)return needsSort(row)?(suggestionOf(row)?'Suggested '+suggestionOf(row)+(row.values.confidence==='high'?' (sure)':''):'No suggestion: you decide'):null;const t=reviewTasks(row);return t.length?t[0].split(/[.;\n]/)[0].trim():null};
+const groupOf=row=>{if(excludedReason(row))return 'Not for this BAS';if(bank&&chosenPurpose(row))return (isDefault(row)?'Set by Nabu: ':'Set by you: ')+chosenPurpose(row);if(chosenPurpose(row))return 'Sorted by you';if(bank)return needsSort(row)?(suggestionOf(row)?'Suggested '+suggestionOf(row)+(row.values.confidence==='high'?' (sure)':''):'No suggestion: you decide'):null;const t=reviewTasks(row);return t.length?t[0].split(/[.;\n]/)[0].trim():null};
 function drawGroups(){const box=$('groups'),groups=new Map();table.rows.forEach(r=>{const g=groupOf(r);if(g!==null){if(!groups.has(g))groups.set(g,[]);groups.get(g).push(r)}});
 if(groups.size<2){box.classList.add('hidden');return}box.classList.remove('hidden');box.replaceChildren();
-box.append(node('h2','What needs you · '+groups.size+' kinds of issue','groups-title'));
+box.append(node('h2',bank?'By purpose · click one to show only those lines':'What needs you · '+groups.size+' kinds of issue','groups-title'));
 [...groups.entries()].sort((a,b)=>b[1].length-a[1].length).forEach(([issue,rows])=>{const card=node('button','','group'+(state.group===issue?' on':''));card.type='button';
 const who=[...new Set(rows.map(r=>r.values.supplier||r.values.contact||r.values.description||'').filter(Boolean))].slice(0,3).join(', ');
 card.append(node('strong',rows.length+(rows.length===1?' row':' rows')),node('span',issue),node('small',who));
@@ -508,7 +526,7 @@ if(bank&&state.group&&state.group.startsWith('Suggested ')&&!offline){const g=ta
 const clearMessage=row=>table.columns.includes('review_status')?'No extraction issues flagged':'No issues listed';
 const node=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e};
 $('title').textContent=table.title;document.title=table.title+' · Accounting review';$('count').textContent=table.rows.length+' rows';$('issues').textContent=table.rows.filter(warn).length+' rows need attention';$('filename').textContent=table.csv;document.querySelector('.subtitle').textContent=(allAud?'All amounts in AUD. ':'')+'Open the document for any flagged row. If you need help or know a corrected value, use Optional follow-up.';
-if(bank){document.querySelector('.subtitle').textContent='Sort each line: Business, Personal, Shared or Transfer. The Accept button is Nabu\'s suggestion and saves nothing until you press it; with "All lines from this payee" ticked, one press sorts them all.';$('requests').hidden=true;$('progress').classList.remove('hidden');
+if(bank){document.querySelector('.subtitle').textContent='Each line is already set to Nabu\'s suggestion. Change only the wrong ones ("Change to"); with "All lines from this payee" ticked, one click changes them all. Lines with no suggestion need you.';$('requests').hidden=true;$('progress').classList.remove('hidden');
   const accounts=[...new Set(table.rows.map(r=>r.values.bank_account).filter(Boolean))].sort();
   if(accounts.length>1){const lab=node('label','Account'),sel=node('select');sel.id='account';sel.append(...['All accounts',...accounts].map((a,i)=>{const o=node('option',a);o.value=i?a:'';return o}));sel.onchange=()=>{state.account=sel.value;state.page=0;render()};lab.append(sel);$('search').closest('div').append(lab)}
   $('search').placeholder='Payee, description, amount…'}
@@ -523,7 +541,7 @@ function invoiceAction(row, tasks) {
   const issue = tasks[0].split(/[.;\n]/)[0].trim();
   return issue.length <= 65 ? issue : issue.slice(0, 62).replace(/\s+\S*$/, '') + '…';
 }
-function cell(row,key){const td=node('td');if(key==='issues'||key==='__review_task'){const tasks=reviewTasks(row);td.className='issue-cell';const picked=chosenPurpose(row);td.textContent=picked?PURPOSE_NEXT[picked]:needsSort(row)?(suggestionOf(row)?'Nabu suggests '+suggestionOf(row)+(row.values.suggestion_why?' ('+row.values.suggestion_why+')':'')+'. Not saved until you accept.':'Business, personal, shared or transfer?'):table.columns.includes('review_action')?invoiceAction(row,tasks):(tasks.length?tasks.join(' · '):clearMessage(row));if(tasks.length&&!picked)td.classList.add('issue');if(offline&&!tasks.length)return td;const options=node('details');options.append(node('summary',state.requested.has(row.index)?'Request saved · options':bank?'⋯ More':'Optional follow-up'));if(tasks.length&&table.columns.includes('review_action'))options.append(node('p',tasks.join(' · ')));for(const [action,title] of [['check','Ask for a check'],['correct','Suggest a corrected value']]){const button=node('button',title);button.onclick=live(()=>openRequest(row,action));options.append(button)}
+function cell(row,key){const td=node('td');if(key==='issues'||key==='__review_task'){const tasks=reviewTasks(row);td.className='issue-cell';const picked=chosenPurpose(row);td.textContent=picked?(isDefault(row)?'Set from Nabu\'s suggestion'+(row.values.suggestion_why?' ('+row.values.suggestion_why+')':'')+'. ':'Set by you. ')+PURPOSE_NEXT[picked]:needsSort(row)?(suggestionOf(row)?'Nabu suggests '+suggestionOf(row)+(row.values.suggestion_why?' ('+row.values.suggestion_why+')':'')+'. Not saved until you accept.':'Business, personal, shared or transfer?'):table.columns.includes('review_action')?invoiceAction(row,tasks):(tasks.length?tasks.join(' · '):clearMessage(row));if(tasks.length&&!picked)td.classList.add('issue');if(offline&&!tasks.length)return td;const options=node('details');options.append(node('summary',state.requested.has(row.index)?'Request saved · options':bank?'⋯ More':'Optional follow-up'));if(tasks.length&&table.columns.includes('review_action'))options.append(node('p',tasks.join(' · ')));for(const [action,title] of [['check','Ask for a check'],['correct','Suggest a corrected value']]){const button=node('button',title);button.onclick=live(()=>openRequest(row,action));options.append(button)}
 if(table.exclusion&&row.values.invoice_id){const why=excludedReason(row),bar=node('div','','exclude-bar');if(why){bar.append(node('span',why,'excluded-note'));const undo=node('button','Put it back');undo.type='button';undo.onclick=live(()=>sendExclusion(row,{undo:true}).catch(showError));bar.append(undo)}else if(approvedReason(row)){bar.append(node('span','Approved for BAS','approved-note'));const undo=node('button','Undo');undo.type='button';undo.onclick=live(()=>sendApproval(row,{undo:true}).catch(showError));bar.append(undo)}else{const out=node('button','Not for this BAS');out.type='button';out.onclick=live(()=>openExclude(row));const ok=node('button','Approve for BAS','approve');ok.type='button';ok.onclick=live(()=>sendApproval(row,{}).catch(showError));bar.append(out,ok)}td.append(bar)}
 if(table.purposes&&row.values.transaction_id&&(picked||needsSort(row)))td.append(purposeBar(row,picked));
 td.append(options);return td}const value=row.values[key];if(key.endsWith('_cents'))td.className='money';if(sourceFields.has(key)){if(table.links.includes(row.index+':'+key)){const a=node('a',bank?'Statement':'Open document','source');a.href=offline?table.offlineSources[row.index+':'+key]:'/source?token='+encodeURIComponent(token)+'&id='+encodeURIComponent(row.index+':'+key);a.target='_blank';a.rel='noopener noreferrer';td.append(a)}else td.append(node('span',value?'Source unavailable':'Unknown','unknown'));return td}
@@ -553,7 +571,7 @@ function openRequest(row,action){state.selected=row;state.action=action;$('dialo
 $('field').onchange=updateCurrent;$('cancel').onclick=()=>$('dialog').close();$('form').onsubmit=async event=>{event.preventDefault();$('save').disabled=true;$('form-error').textContent='';try{const changes=state.action==='correct'?{[$('field').value]:proposedValue()}:{};const response=await fetch('/requests',{method:'POST',headers:{'Content-Type':'application/json','X-Review-Token':token},body:JSON.stringify({action:state.action,row:state.selected.index,reason:$('reason').value,changes})});const result=await response.json();if(!response.ok)throw new Error(result.error||'Request was not saved');state.requested.add(state.selected.index);state.saved++;$('requests').textContent=state.saved+' requests saved this session';$('notice').className='status';$('notice').textContent='Request saved. Ask Claude to review and apply it: '+result.saved_request;$('dialog').close();render()}catch(error){$('form-error').textContent=error.message}finally{$('save').disabled=false}};
 $('search').oninput=event=>{state.search=event.target.value.toLowerCase();state.page=0;render()};$('filter').onchange=event=>{state.filter=event.target.value;state.page=0;render()};$('columns').onchange=event=>{state.all=event.target.value==='all';render()};$('prev').onclick=()=>{state.page--;render()};$('next').onclick=()=>{state.page++;render()};
 function openExclude(row){state.selected=row;$('exclude-record').textContent=['supplier','contact','invoice_number','invoice_date','description'].filter(k=>row.values[k]).map(k=>label(k)+': '+row.values[k]).join('\n');$('exclude-reason').replaceChildren(...table.exclusion.reasons.map(r=>{const o=node('option',r);o.value=r;return o}));$('exclude-note').value='';$('exclude-error').textContent='';$('exclude').showModal()}
-async function sendPurpose(rows,body){const list=Array.isArray(rows)?rows:[rows];const response=await fetch('/purpose',{method:'POST',headers:{'Content-Type':'application/json','X-Review-Token':token},body:JSON.stringify({rows:list.map(r=>r.index),...body})});const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not save');for(const r of list){if(data.purpose)table.chosen[r.values.transaction_id]=data.purpose;else delete table.chosen[r.values.transaction_id]}refreshBank();drawGroups();render();return data}
+async function sendPurpose(rows,body){const list=Array.isArray(rows)?rows:[rows];const response=await fetch('/purpose',{method:'POST',headers:{'Content-Type':'application/json','X-Review-Token':token},body:JSON.stringify({rows:list.map(r=>r.index),...body})});const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not save');table.defaulted=(table.defaulted||[]).filter(t=>!list.some(r=>r.values.transaction_id===t));for(const r of list){if(data.purpose)table.chosen[r.values.transaction_id]=data.purpose;else delete table.chosen[r.values.transaction_id]}refreshBank();drawGroups();render();return data}
 async function sendApproval(row,body){const response=await fetch('/approve',{method:'POST',headers:{'Content-Type':'application/json','X-Review-Token':token},body:JSON.stringify({row:row.index,...body})});const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not save');if(data.approved)table.approved[row.values.invoice_id]=data.reason;else delete table.approved[row.values.invoice_id];render();return data}
 async function sendExclusion(row,body){const response=await fetch('/exclude',{method:'POST',headers:{'Content-Type':'application/json','X-Review-Token':token},body:JSON.stringify({row:row.index,...body})});const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not save');if(data.excluded){table.excluded[row.values.invoice_id]=data.reason;if(table.approved)delete table.approved[row.values.invoice_id]}else delete table.excluded[row.values.invoice_id];$('issues').textContent=table.rows.filter(warn).length+' rows need attention';drawGroups();render();return data}
 $('exclude-cancel').onclick=()=>$('exclude').close();

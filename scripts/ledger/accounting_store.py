@@ -378,6 +378,8 @@ def main() -> None:
             if invoices:
                 from scripts.ledger.product_store import carry_exclusions
                 carry_exclusions(args.db, args.start, args.end, connect)  # remembered "not for BAS" choices
+            if not invoices:
+                bank_review.set_defaults(args.db, args.start, args.end)  # suggestions stand unless changed
             csv_path = (invoice_review if invoices else bank_review).write(args.db, args.start, args.end)
             title = "Invoice review" if invoices else "Bank statement review"
             serve(csv_path, args.db.resolve().parent.parent, f"{title} {args.start} to {args.end}",

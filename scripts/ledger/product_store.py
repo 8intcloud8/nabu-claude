@@ -1215,6 +1215,37 @@ def choose_purpose(path, payload, connect):
     return {"transaction_ids": ids, "purpose": purpose, "reason": reason}
 
 
+DEFAULT_REASON = "Nabu's suggestion, set by default"
+
+
+def default_purposes(path, start, end, suggested, connect):
+    """Set Nabu's suggestion as the purpose of each line nobody has sorted yet ({tid: purpose}).
+
+    A line that ever had a choice (including one the user took back) is left alone, so the
+    user's changes always stand. Returns the ids set."""
+    start, end = period(start, end)
+    with closing(connect(path)) as db:
+        touched = {t for (t,) in db.execute("SELECT DISTINCT transaction_id FROM purpose_choices")}
+    groups = {}
+    for tid, purpose in suggested.items():
+        if purpose in PURPOSE_CHOICES and tid not in touched:
+            groups.setdefault(purpose, []).append(tid)
+    for purpose, ids in groups.items():
+        choose_purpose(path, {"transaction_ids": sorted(ids), "start": start, "end": end, "purpose": purpose,
+                              "reason": f"{DEFAULT_REASON}; the user can change it on the review page"}, connect)
+    return sorted(t for ids in groups.values() for t in ids)
+
+
+def purpose_defaults(db, start, end):
+    """Lines whose purpose is still Nabu's default (the user has not changed it)."""
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='purpose_choices'").fetchone():
+        return set()
+    return {tid for (tid,) in db.execute(
+        "SELECT c.transaction_id FROM purpose_choices c WHERE c.start=? AND c.end=? AND c.purpose<>'' AND c.reason LIKE ?"
+        " AND c.id=(SELECT max(x.id) FROM purpose_choices x WHERE x.transaction_id=c.transaction_id AND x.start=? AND x.end=?)",
+        (start, end, DEFAULT_REASON + "%", start, end))}
+
+
 def purpose_choices(db, start, end):
     """Purposes the user chose on the bank review page and has not taken back: {transaction_id: purpose}."""
     if not db.execute("SELECT 1 FROM sqlite_master WHERE name='purpose_choices'").fetchone():
@@ -1230,7 +1261,9 @@ def user_purposes(db, start, end):
     """Lines the user sorted on the bank review page that are not posted yet: classify them that way."""
     chosen = purpose_choices(db, start, end)
     posted = {tid for (tid,) in db.execute("SELECT transaction_id FROM journals WHERE transaction_id IS NOT NULL")}
-    return [{"transaction_id": tid, "purpose": purpose} for tid, purpose in sorted(chosen.items()) if tid not in posted]
+    defaults = purpose_defaults(db, start, end)
+    return [{"transaction_id": tid, "purpose": purpose, **({"nabu_default": True} if tid in defaults else {})}
+            for tid, purpose in sorted(chosen.items()) if tid not in posted]
 
 
 def document_review(db, start, end):

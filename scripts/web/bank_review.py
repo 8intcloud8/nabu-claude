@@ -37,6 +37,14 @@ def suggestions(db_path, start, end):
         return {}
 
 
+def set_defaults(db_path, start, end):
+    """Nabu's suggestion becomes each unsorted line's purpose until the user changes it."""
+    from scripts.ledger.accounting_store import connect
+    from scripts.ledger.product_store import default_purposes
+    hints = suggestions(db_path, start, end)
+    return default_purposes(Path(db_path), start, end, {t: l["suggested"] for t, l in hints.items()}, connect)
+
+
 def reason_of(line):
     """The strongest signal's detail, in a few words."""
     rank = {"strong": 3, "medium": 2, "weak": 1}

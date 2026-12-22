@@ -120,7 +120,7 @@ def _history(db, personal, purposes):
         for tid, text, purpose in db.execute(
                 "SELECT c.transaction_id,t.description,c.purpose FROM purpose_choices c JOIN transactions t ON t.id=c.transaction_id"
                 " WHERE c.id=(SELECT max(x.id) FROM purpose_choices x WHERE x.transaction_id=c.transaction_id)"
-                " AND c.purpose<>'' AND NOT EXISTS(SELECT 1 FROM journals j WHERE j.transaction_id=c.transaction_id"
+                " AND c.purpose<>'' AND c.reason NOT LIKE 'Nabu''s suggestion%' AND NOT EXISTS(SELECT 1 FROM journals j WHERE j.transaction_id=c.transaction_id"
                 " AND j.reverses_id IS NULL AND NOT EXISTS(SELECT 1 FROM journals r WHERE r.reverses_id=j.id))"):
             if tid not in purposes and purpose != "Transfer":
                 add(text, purpose)

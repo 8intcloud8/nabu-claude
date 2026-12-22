@@ -244,6 +244,37 @@ class ExcludeFromBasTests(unittest.TestCase):
         self.assertEqual(page["bank_account"], "cba-1")  # too short to shorten
         self.assertIn(page["suggested"], ("Business", "Personal", "Shared", "Transfer", ""))
 
+    def test_suggestions_are_set_by_default_and_user_changes_stand(self):
+        from scripts.ledger.accounting_store import import_approved
+        from scripts.ledger.product_store import default_purposes, purpose_defaults
+        from scripts.web.review_table import choose, chosen_now, load_table, defaulted_now
+        from scripts.web import bank_review
+
+        source = self.root / "workspace/bankstatements/s.csv"
+        source.parent.mkdir(parents=True, exist_ok=True)
+        source.write_text("x")
+        import_approved(self.db, source, "cba-1", {"decision": "approved", "rows": [
+            {"date": "03/07/2026", "description": "Officeworks", "debit": "22.00"},
+            {"date": "04/07/2026", "description": "Coles", "debit": "30.00"}]})
+        tids = [r["transaction_id"] for r in bank_review.rows(self.db, "2026-07-01", "2026-09-30")
+                if r["bank_account"] == "cba-1"]
+        set_ = default_purposes(self.db, "2026-07-01", "2026-09-30", {tids[0]: "Business", tids[1]: "Personal"}, connect)
+        self.assertEqual(set_, sorted(tids))
+        purposes = {p["transaction_id"]: p for p in self.review()["user_purposes"]}
+        self.assertTrue(purposes[tids[0]]["nabu_default"])
+        table = load_table(bank_review.write(self.db, "2026-07-01", "2026-09-30"), self.root / "workspace")
+        table.update(db=str(self.db), purposes={"start": "2026-07-01", "end": "2026-09-30"},
+                     chosen=chosen_now(self.db, "2026-07-01", "2026-09-30"),
+                     defaulted=defaulted_now(self.db, "2026-07-01", "2026-09-30"))
+        row = next(i for i, r in enumerate(table["rows"]) if r["values"]["transaction_id"] == str(tids[1]))
+        choose(table, {"row": row, "purpose": "Shared"})
+        self.assertNotIn(str(tids[1]), table["defaulted"])
+        # Reopening never overwrites the user's change
+        self.assertEqual(default_purposes(self.db, "2026-07-01", "2026-09-30", {tids[1]: "Personal"}, connect), [])
+        self.assertEqual(chosen_now(self.db, "2026-07-01", "2026-09-30")[str(tids[1])], "Shared")
+        purposes = {p["transaction_id"]: p for p in self.review()["user_purposes"]}
+        self.assertNotIn("nabu_default", purposes[tids[1]])
+
     def test_old_workspaces_accept_transfer_after_reopening(self):
         import sqlite3
         db = sqlite3.connect(self.db)
