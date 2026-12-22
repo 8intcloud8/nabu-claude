@@ -157,6 +157,22 @@ class ExcludeFromBasTests(unittest.TestCase):
             approve(table, {"row": 0})
 
 
+    def test_invoice_review_page_is_built_from_the_books(self):
+        import csv as csvlib
+        from scripts.web import invoice_review
+
+        self.importing("old.pdf", currency="AUD", invoice_date="2026-04-04",
+                       issues=["Policy is in the owner's name: confirm no GST credit, or get a tax invoice."])
+        self.importing("in.pdf", currency="AUD")
+        self.importing("later.pdf", currency="AUD", invoice_date="2026-11-01")
+        path = invoice_review.write(self.db, "2026-07-01", "2026-09-30")
+        rows = list(csvlib.DictReader(path.open()))
+        self.assertEqual(list(rows[0]), invoice_review.COLUMNS)
+        self.assertEqual([r["invoice_number"] for r in rows], ["old.pdf", "in.pdf"])  # open earlier one kept
+        self.assertEqual(rows[0]["review_action"], "Confirm no GST credit, or get a tax invoice")
+        self.assertNotEqual(invoice_review.write(self.db, "2026-07-01", "2026-09-30"), path)  # never overwrites
+
+
 class RequestInputTests(unittest.TestCase):
     setUp = test_product.ProductTests.setUp
     tearDown = test_product.ProductTests.tearDown

@@ -87,13 +87,15 @@ Stores invoice details and source references; original files must remain availab
 
 Use the host Python 3.11+ runtime; packages installed by the setup check are found automatically. Source files are copied into the workspace documents directory and hash verified. Relative evidence paths survive moving the complete workspace.
 
-## Show the review table in the browser
+## Show the invoice review page
 
-Create an invoice-review CSV from the returned invoice records when no review CSV exists. Include invoice ID, supplier, invoice number/date, currency, total_cents, gst_cents, review status, issues and source path. Open it before requesting extraction corrections or proceeding to matching.
+Open the invoice review page (below) before requesting extraction corrections or proceeding to matching.
 
 Save the review artifact under the selected workspace's `output/YYYY-MM-DD/reports/` using the user's local date, choosing a new filename rather than overwriting an existing result. Use the helper's exported file where available. For a derived review CSV, use a CSV writer and faithfully preserve the returned records, stable IDs, null/unknown values, period, currency and amount units; do not invent data or change the accounting result to produce a table.
 
-Show the CSV through the local table view by default. Pass the period so invoice rows get a **Not for this BAS** button (the user's way to leave out private, duplicate or zero-amount documents; it is saved straight to the books and can be put back) and an **Approve for BAS** button (the user's instruction to claim it in this BAS: the document then shows `user_approved` with a reason starting "The user approved it for this BAS"; post its claim as classify-transactions says under "The user's instruction wins", and treat its open questions as answered by the user). Start `python3 <helper> --db <selected workspace>/db/accounting.db review-table --csv <absolute CSV path> --title "<stage> review" --start <period start> --end <period end>` as a background command (it is a local server that keeps running). Read `review_url` from its first output line and open it in the browser (macOS `open "<review_url>"`, Windows `start "" "<review_url>"`). Reuse a current tab/server for the same unchanged CSV; stop stale servers when replacing them. The table provides search, sorting, issue filtering, formatted amounts/dates, managed-source document links and check/correction request buttons. Keep the underlying CSV as the versioned export. Do not open raw CSV text unless requested or the table cannot run; report a fallback honestly.
+**Invoices always use the invoice review page.** Whenever the user is to review, check or decide on invoices, start `python3 <helper> --db <selected workspace>/db/accounting.db invoice-review --start <period start> --end <period end>` as a background command (a local server that keeps running). It builds the period's invoice CSV from the books (saved under `output/YYYY-MM-DD/reports/`, plus a saved HTML copy) and serves the one fixed page. Read `review_url` from its first output line, open it in the browser (macOS `open "<review_url>"`, Windows `start "" "<review_url>"`) and link that URL in your reply. Never build an invoice CSV yourself or pass one to `review-table`, and never show invoices for review any other way. Rerun it after the books change.
+
+For other CSVs: show the CSV through the local table view by default. Pass the period so invoice rows get a **Not for this BAS** button (the user's way to leave out private, duplicate or zero-amount documents; it is saved straight to the books and can be put back) and an **Approve for BAS** button (the user's instruction to claim it in this BAS: the document then shows `user_approved` with a reason starting "The user approved it for this BAS"; post its claim as classify-transactions says under "The user's instruction wins", and treat its open questions as answered by the user). Start `python3 <helper> --db <selected workspace>/db/accounting.db review-table --csv <absolute CSV path> --title "<stage> review" --start <period start> --end <period end>` as a background command (it is a local server that keeps running). Read `review_url` from its first output line and open it in the browser (macOS `open "<review_url>"`, Windows `start "" "<review_url>"`). Reuse a current tab/server for the same unchanged CSV; stop stale servers when replacing them. The table provides search, sorting, issue filtering, formatted amounts/dates, managed-source document links and check/correction request buttons. Keep the underlying CSV as the versioned export. Do not open raw CSV text unless requested or the table cannot run; report a fallback honestly.
 
 The table saves requests under output/YYYY-MM-DD/review-request-*.json. It does not approve matches/classifications or update accounting records. When the user asks to process requests, read those for the current CSV, verify csv_sha256, row identity, original values and source evidence, then apply supported changes through the existing audited correction/import commands. Treat proposed values as user input, not verified facts. Ask only about unresolved evidence; preserve existing confirmation requirements for new accounting entries. Report applied versus pending requests explicitly and regenerate the affected CSV/table after corrections. An unchanged or stale CSV must never silently approve a request.
 
@@ -134,10 +136,8 @@ copy only as a record, never as the page to act on.
 Regenerate it after corrections. The saved copy must open offline with its
 review rows and local document links. Keep previous snapshots.
 
-For invoice reviews, populate a `review_action` field with one brief, plain-language
-action per flagged row (aim for 3–10 words). Name the evidence or decision needed.
-Consolidate repeated issues. Keep full reasons in `issues` for the expandable
-follow-up. The renderer shows “No action needed” on clear rows.
+The `invoice-review` command fills `review_action` (a short "what to do" line) from each invoice's first issue, so
+write issues as "<why>: <what to do>", e.g. "Policy is in the owner's name: confirm no GST credit, or get a tax invoice naming the company."
 
 Open and verify the returned browser URL. Keep detailed results in that report;
 chat should provide its link and any necessary action/blocker, not a duplicate
